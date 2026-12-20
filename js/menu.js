@@ -93,6 +93,7 @@ function showHelp() {
       <p>Ist ein Wein schon erfasst, fragt die App nach: Flaschen hinzufügen oder nur Foto und Recherche erneuern.</p>
       <h3>Flasche finden</h3>
       <p>Ein Tipp auf das Foto zeigt es groß, ein Tipp auf den Namen öffnet den Wein.</p>
+      <p>Die Knöpfe über der Liste filtern nach Weinart. „Alkoholfrei“ lässt sich dazu kombinieren, „Alle“ hebt den Filter auf.</p>
       <h3>Wo liegen die Daten?</h3>
       <p>Nur auf diesem Gerät, im Speicher der App. Es gibt kein Konto und keinen Server. Wer die App vom Home-Bildschirm löscht, löscht auch die Weine.</p>
       <h3>Sichern</h3>

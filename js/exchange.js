@@ -26,6 +26,7 @@ export function buildCsv(data) {
     Name: wine.name,
     Jahrgang: wine.vintage,
     Weinart: TYPE_LABELS[wine.type],
+    Alkoholfrei: wine.isAlcoholFree ? 'ja' : '',
     Land: wine.country,
     Region: wine.region,
     Appellation: wine.appellation,
@@ -45,7 +46,7 @@ export function buildCsv(data) {
     'Preis aus': wine.price === null ? '' : wine.purchasePrice === null ? 'Schätzung' : 'eigene Angabe',
     Notiz: wine.note,
   }));
-  const columns = ['Erzeuger', 'Name', 'Jahrgang', 'Weinart', 'Land', 'Region', 'Appellation', 'Rebsorte', 'Flaschen',
+  const columns = ['Erzeuger', 'Name', 'Jahrgang', 'Weinart', 'Alkoholfrei', 'Land', 'Region', 'Appellation', 'Rebsorte', 'Flaschen',
     'Größe (l)', 'Standort', 'Platz', 'Qualität', 'Trinkstatus', 'Trinkbar ab', 'Höhepunkt von', 'Höhepunkt bis',
     'Spätestens bis', 'Trinkfenster aus', 'Preis je Flasche', 'Preis aus', 'Notiz'];
   const cell = (value) => {

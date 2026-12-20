@@ -3,7 +3,7 @@
 
 import { html } from './html.js';
 
-export const APP_VERSION = 9;
+export const APP_VERSION = 10;
 
 // Der Service Worker lädt eine neue Fassung im Hintergrund, während noch die alte läuft. Ohne Hinweis sähe man
 // sie erst nach einem Neustart, den niemand von sich aus macht.

@@ -1,13 +1,13 @@
 // Rendering der Reiter. Reine Funktionen: Kontext hinein, Markup heraus.
 //
-// ctx = { cellar, state, query, searching, searchLimit, hits, grouping }
+// ctx = { cellar, state, query, searching, searchLimit, hits, grouping, filter }
 //   cellar: die abgeleiteten Daten aus model.js
 //   hits:   bei aktiver Suche die Treffer über alle Weine, auch ausgetrunkene
 
 import { html, raw } from './html.js';
 import {
   countBottles, drinkGroups, estimateValue, formatBottles, formatDate, formatWindow, formatWines, groupStock,
-  QUALITY_LABELS, STATUS, TYPE_LABELS,
+  isFiltering, QUALITY_LABELS, selectWines, STATUS, TYPE_LABELS,
 } from './model.js';
 
 const BOTTLE_ICON = raw('<svg width="20" height="44" viewBox="0 0 20 44" fill="currentColor" aria-hidden="true"><path d="M7.5 1h5v12c0 3 4.5 4 4.5 9v18.5a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 3 40.5V22c0-5 4.5-6 4.5-9z"/></svg>');
@@ -51,6 +51,7 @@ function wineRow(wine) {
         ${wine.producer ? html`<span class="producer">${wine.producer}</span>` : ''}
         <span class="rowmeta">
           ${statusBadge(wine)}
+          ${wine.isAlcoholFree ? html`<span class="badge ok">alkoholfrei</span>` : ''}
           ${wine.quality ? html`<span class="badge loc">${QUALITY_LABELS[wine.quality]}</span>` : ''}
           ${years ? html`<span><span class="num">${years}</span> (${wine.drinkWindow.origin})</span>` : ''}
         </span>
@@ -74,6 +75,21 @@ const wineBlock = (title, wines) => (wines.length === 0 ? '' : groupBlock(
 
 const noWines = () => emptyState('Noch keine Weine', 'Unten rechts auf „Wein“ tippen und den ersten Wein anlegen.');
 
+/* ---------- Filter ---------- */
+
+const FILTER_TYPES = { rot: 'Rot', weiss: 'Weiß', rose: 'Rosé', schaum: 'Schaumwein' };
+
+const chip = (key, label, pressed) => html`<button type="button" class="chip" data-filter="${key}" aria-pressed="${String(pressed)}">${label}</button>`;
+
+// „Alkoholfrei“ steht neben der Weinart, nicht statt ihr: Auch ein Sekt kann alkoholfrei sein.
+const filterBar = (filter) => html`<div class="chips" role="group" aria-label="Filtern">
+  ${chip('alle', 'Alle', !isFiltering(filter))}
+  ${Object.entries(FILTER_TYPES).map(([type, label]) => chip(type, label, filter.type === type))}
+  ${chip('alkoholfrei', 'Alkoholfrei', filter.alcoholFree)}
+</div>`;
+
+const filterName = ({ type, alcoholFree }) => [FILTER_TYPES[type], alcoholFree && 'Alkoholfrei'].filter(Boolean).join(' und ');
+
 /* ---------- Reiter „Keller“ ---------- */
 
 const GROUPINGS = { location: 'Standort', quality: 'Qualität' };
@@ -87,16 +103,20 @@ function cellarSummary(stock) {
       (Preis bekannt für ${value.bottles} von ${bottles} Flaschen)</small>` : ''}</p>`;
 }
 
-function renderCellar({ cellar, grouping }) {
+function renderCellar({ cellar, grouping, filter }) {
   if (cellar.stock.length === 0) return noWines();
-  return html`<div class="cellarhead">
-      ${cellarSummary(cellar.stock)}
+  const stock = selectWines(cellar.stock, filter);
+  if (stock.length === 0) {
+    return html`${filterBar(filter)}${emptyState('Kein passender Wein', `Im Bestand gibt es nichts für „${filterName(filter)}“. „Alle“ hebt den Filter auf.`)}`;
+  }
+  return html`${filterBar(filter)}<div class="cellarhead">
+      ${cellarSummary(stock)}
       <div class="segmented" role="group" aria-label="Gruppieren nach">
         ${Object.entries(GROUPINGS).map(([key, label]) => html`<button type="button" data-grouping="${key}"
           aria-pressed="${String(key === grouping)}">${label}</button>`)}
       </div>
     </div>
-    ${groupStock(cellar, grouping).map((group) => wineBlock(group.title, group.wines))}`;
+    ${groupStock({ ...cellar, stock }, grouping).map((group) => wineBlock(group.title, group.wines))}`;
 }
 
 /* ---------- Reiter „Trinken“ ---------- */
@@ -149,13 +169,15 @@ function renderHistory({ cellar: { drinks } }) {
 
 /* ---------- Suche ---------- */
 
-function renderSearch({ cellar, hits, query, searchLimit }) {
+function renderSearch({ cellar, hits, query, searchLimit, filter }) {
   if (hits.length === 0) {
-    return emptyState('Nichts gefunden', `Kein Wein enthält „${query}“. Andere Schreibweise oder ein Teilwort probieren.`);
+    return html`${filterBar(filter)}${emptyState('Nichts gefunden', isFiltering(filter)
+      ? `Kein Wein unter „${filterName(filter)}“ enthält „${query}“. „Alle“ hebt den Filter auf.`
+      : `Kein Wein enthält „${query}“. Andere Schreibweise oder ein Teilwort probieren.`)}`;
   }
   // Bei sehr vielen Treffern zuerst nur die ersten zeigen, damit das Tippen flüssig bleibt.
   const shown = hits.slice(0, searchLimit);
   const hidden = hits.length - shown.length;
-  return groupBlock('Treffer', `${hits.length} von ${cellar.wines.length}`, html`${wineList(shown)}
-    ${hidden > 0 ? html`<button type="button" class="btn morebtn" data-more-hits>Weitere anzeigen (${hidden})</button>` : ''}`);
+  return html`${filterBar(filter)}${groupBlock('Treffer', `${hits.length} von ${cellar.wines.length}`, html`${wineList(shown)}
+    ${hidden > 0 ? html`<button type="button" class="btn morebtn" data-more-hits>Weitere anzeigen (${hidden})</button>` : ''}`)}`;
 }

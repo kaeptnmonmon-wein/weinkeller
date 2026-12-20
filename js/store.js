@@ -36,6 +36,8 @@ const SCHEMA = {
       appellation: cleanText,
       grapes: cleanText,
       type: cleanChoice(WINE_TYPES),
+      // null: keine Angabe, dann entscheidet der Text (isAlcoholFree in model.js).
+      alcoholFree: (value) => (typeof value === 'boolean' ? value : null),
       bottleSize: (value) => (Number.isFinite(value) && value > 0 ? value : DEFAULT_BOTTLE_SIZE),
       quantity: (value) => (Number.isInteger(value) && value >= 0 ? value : 1),
       locationId: reference,

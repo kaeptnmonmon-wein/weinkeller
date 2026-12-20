@@ -1,13 +1,13 @@
 // Der Wein-Dialog: anlegen, bearbeiten, löschen.
 
-import { html } from './html.js';
+import { html, raw } from './html.js';
 import * as store from './store.js';
 import { chooseAction, confirmAction, showForm } from './overlay.js';
 import {
   commitChanges, field, findWine, getData, options, readInteger, readPrice, textOf, wineTitle,
 } from './changes.js';
 import {
-  estimatePrice, formatBottles, formatDate, formatQuantity, normalizeText, QUALITY_LABELS, TYPE_LABELS,
+  estimatePrice, formatBottles, formatDate, formatQuantity, isAlcoholFree, normalizeText, QUALITY_LABELS, TYPE_LABELS,
 } from './model.js';
 import { copyPrompt } from './chat.js';
 import { photoField, photoIdFor, wirePhoto } from './photos.js';
@@ -75,6 +75,7 @@ function buildBody(wine, locations, drinkWindow, intro, isStored) {
       ${field('w-type', 'Weinart', html`<select id="w-type" name="type">${options([['', '–'], ...Object.entries(TYPE_LABELS)], wine?.type ?? '')}</select>`)}
       ${field('w-quality', 'Qualität', html`<select id="w-quality" name="quality">${options([['', '–'], ...Object.entries(QUALITY_LABELS)], wine?.quality ?? '')}</select>`)}
     </div>
+    <label class="menucheck checkfield"><input type="checkbox" name="alcoholFree" ${isAlcoholFree(wine) ? raw('checked') : ''}>Alkoholfrei</label>
     ${suggested ? html`<p class="fieldnote">Vorschlag der Recherche: ${QUALITY_LABELS[suggested]}</p>` : ''}
 
     <section class="formsection"><h3>Herkunft und Rebsorte</h3>
@@ -217,6 +218,14 @@ function wirePrice(form, wine) {
   return () => (isOwn ? readPrice(form, 'purchasePrice', 'Preis') : null);
 }
 
+// Das Häkchen zeigt auch, was nur aus dem Text erkannt ist. Zur eigenen Angabe wird es erst durch einen Tipp.
+function wireAlcoholFree(form, wine) {
+  const box = form.elements.alcoholFree;
+  let own = wine?.alcoholFree ?? null;
+  box.addEventListener('change', () => { own = box.checked; });
+  return () => own;
+}
+
 // false, wenn die Rückfrage verneint wird.
 export async function deleteWine(wineId) {
   const wine = findWine(wineId);
@@ -248,6 +257,7 @@ export function openWineDialog(wineId = null, review = null) {
   let readWindow = null;
   let readPhoto = null;
   let readOwnPrice = null;
+  let readAlcoholFree = null;
   let savedLocationId = null;
 
   const { form } = showForm({
@@ -271,6 +281,7 @@ export function openWineDialog(wineId = null, review = null) {
         // Auf null geht der Bestand nur über „Getrunken“ oder Löschen, sonst verschwände der Wein spurlos.
         quantity: readInteger(form, 'quantity', 'Flaschen', { min: wine?.quantity === 0 ? 0 : 1, max: MAX_BOTTLES }),
         type: form.elements.type.value,
+        alcoholFree: readAlcoholFree(),
         quality: form.elements.quality.value,
         bottleSize: Number(form.elements.bottleSize.value),
         purchasePrice: readOwnPrice(),
@@ -295,6 +306,7 @@ export function openWineDialog(wineId = null, review = null) {
   });
   readWindow = wireWindow(form, wine, base?.research);
   readOwnPrice = wirePrice(form, base);
+  readAlcoholFree = wireAlcoholFree(form, base);
   readPhoto = wirePhoto(form, storedPhoto
     ? { image: storedPhoto.image, source: storedPhoto.image, box: null } : review?.photo, review?.photos);
   form.querySelector('[data-copy-research]')?.addEventListener('click', () => copyPrompt(wine));

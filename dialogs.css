@@ -234,3 +234,5 @@ body.overlay-open { overflow: hidden; }
 .crophandle.right.top, .crophandle.left.bottom { cursor: nesw-resize; }
 
 .photolarge { display: block; width: 100%; height: 64dvh; margin: 4px 0 14px; object-fit: contain; cursor: zoom-out; }
+
+.checkfield { min-height: 44px; margin-bottom: 12px; }

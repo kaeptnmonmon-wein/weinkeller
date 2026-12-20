@@ -14,7 +14,7 @@ const MAX_TEXT = 2000;
 
 const TEXT_FIELDS = ['producer', 'name', 'country', 'region', 'appellation', 'grapes'];
 const FIELD_LABELS = {
-  vintage: 'Jahrgang', type: 'Weinart', bottleSize: 'Flaschengröße', priceLow: 'Preis von', priceHigh: 'Preis bis',
+  vintage: 'Jahrgang', type: 'Weinart', alcoholFree: 'Alkoholfrei', bottleSize: 'Flaschengröße', priceLow: 'Preis von', priceHigh: 'Preis bis',
   confidence: 'Sicherheit der Angaben', suggestedQuality: 'Qualitätsvorschlag', fetchedAt: 'Abrufdatum',
   drinkFrom: 'trinkbar ab', peakFrom: 'Höhepunkt von', peakTo: 'Höhepunkt bis', drinkUntil: 'spätestens bis',
 };
@@ -24,7 +24,9 @@ const FIELD_LABELS = {
 const emptyWine = (wine) => ({
   ref: wine?.id ?? '',
   ...(wine ? {} : { photo: null }),
-  producer: '', name: '', vintage: null, country: '', region: '', appellation: '', grapes: '', type: '', bottleSize: null,
+  producer: '', name: '', vintage: null, country: '', region: '', appellation: '', grapes: '', type: '',
+  ...(wine ? {} : { alcoholFree: null }),
+  bottleSize: null,
   research: {
     fetchedAt: todayIso(), confidence: '', priceLow: null, priceHigh: null, priceNote: '', suggestedQuality: '',
     criticScores: [{ source: '', score: null, year: null }], sources: [], summary: '',
@@ -60,7 +62,7 @@ Regeln für die Werte:${photoRule}
 - Jahre und Preise als Zahl ohne Anführungszeichen, Unbekanntes null oder "".
 - drinkFrom (trinkbar ab) <= peakFrom <= peakTo <= drinkUntil (spätestens bis), jeweils eine einzelne Jahreszahl wie 2028.
 - Das Trinkfenster gehört immer in diese vier Felder, nie nur in "summary": Die App liest keine Jahre aus dem Text.
-- type: ${WINE_TYPES.join(', ')}.
+- type: ${WINE_TYPES.join(', ')}. "schaum" gilt für alles mit Kohlensäure, auch Sekt, Crémant, Champagner, Cava, Prosecco, Perlwein, Secco und Frizzante.${wine ? '' : '\n- alcoholFree: true bei alkoholfreiem oder entalkoholisiertem Wein, sonst false.'}
 - bottleSize: Liter, z. B. 0.75.
 - confidence (Sicherheit der Angaben): hoch, mittel, gering.
 - suggestedQuality: alltag, gut, besonders.
@@ -125,6 +127,8 @@ const isBlank = (value) => value === null || value === undefined || value === ''
 // „2016“ statt 2016 ist ein Formfehler, kein falscher Wert.
 const toNumber = (value) => (typeof value === 'string' && /^\s*\d+([.,]\d+)?\s*$/.test(value) ? Number(value.replace(',', '.')) : value);
 const toWord = (value) => (typeof value === 'string' ? value.trim().toLowerCase().replaceAll('ß', 'ss').replaceAll('é', 'e').replaceAll('ü', 'ue') : value);
+const SPARKLING = ['sekt', 'cremant', 'champagner', 'champagne', 'cava', 'prosecco', 'secco', 'perl', 'frizzante', 'spumante'];
+const toBoolean = (value) => ({ true: true, false: false, ja: true, nein: false }[toWord(String(value ?? ''))] ?? null);
 const toText = (value) => (typeof value === 'string' ? value.trim().slice(0, MAX_TEXT) : '');
 
 // Liefert den geprüften Wein und im Klartext, was nicht übernommen wurde.
@@ -144,11 +148,13 @@ function readWine(raw) {
 
   const vintage = toNumber(raw.vintage);
   const size = toNumber(raw.bottleSize);
-  const type = toWord(raw.type)?.toString().replace(/wein$/, '') ?? '';
+  const word = toWord(raw.type)?.toString().replace(/wein$/, '') ?? '';
+  const type = SPARKLING.includes(word) ? 'schaum' : word;
   const wine = {
     ...Object.fromEntries(TEXT_FIELDS.map((field) => [field, toText(raw[field])])),
     vintage: Number.isInteger(vintage) && vintage >= 1700 && vintage <= new Date().getFullYear() ? vintage : null,
     type: WINE_TYPES.includes(type) ? type : '',
+    alcoholFree: toBoolean(raw.alcoholFree),
     bottleSize: Number.isFinite(size) && size > 0 && size <= 30 ? size : null,
   };
 
@@ -160,7 +166,7 @@ function readWine(raw) {
     if (isBlank(given) || !isBlank(kept) || (isContradictory && WINDOW_FIELDS.includes(field))) return;
     issues.push(`${FIELD_LABELS[field]} „${String(given).slice(0, 40)}“ nicht übernommen.`);
   };
-  for (const field of ['vintage', 'type', 'bottleSize']) check(field, raw[field], wine[field]);
+  for (const field of ['vintage', 'type', 'alcoholFree', 'bottleSize']) check(field, raw[field], wine[field]);
   for (const field of Object.keys(FIELD_LABELS)) if (field in research) check(field, source[field], research[field]);
   if (!isContradictory && WINDOW_FIELDS.every((field) => research[field] === null)) {
     issues.push('Claude hat kein Trinkfenster in die Felder eingetragen. Stehen Jahre in der Begründung, bitte von Hand übernehmen.');

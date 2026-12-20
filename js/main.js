@@ -1,7 +1,7 @@
 // Einstiegspunkt: verdrahtet Speicher, Ansichten, Suche und Navigation.
 
 import * as store from './store.js';
-import { buildCellar, drinkGroups, filterWines, searchTokens } from './model.js';
+import { buildCellar, drinkGroups, filterWines, NO_FILTER, searchTokens, selectWines } from './model.js';
 import { renderMain } from './views.js';
 import { closeAllOverlays, hasOverlay } from './overlay.js';
 import { initChanges } from './changes.js';
@@ -28,6 +28,7 @@ let state = { ...ROOT_STATE };
 let query = '';
 let searchLimit = SEARCH_PAGE_SIZE;
 let grouping = 'location';
+let filter = NO_FILTER;
 let data = Object.fromEntries(store.STORE_NAMES.map((name) => [name, []])); // Rohdaten aus IndexedDB
 let cellar = null;                                                          // daraus abgeleitet, siehe model.js
 
@@ -110,8 +111,9 @@ function render() {
     query: query.trim(),
     searching,
     searchLimit,
-    hits: searching ? filterWines(cellar.wines, tokens) : [],
+    hits: searching ? filterWines(selectWines(cellar.wines, filter), tokens) : [],
     grouping,
+    filter,
   }));
 
   for (const button of tabButtons) {
@@ -185,6 +187,15 @@ const ACTIONS = {
     grouping = key;
     render();
     view.querySelector(`[data-grouping="${key}"]`)?.focus();
+  },
+  // Ein zweiter Tipp auf denselben Filter hebt ihn auf.
+  filter: (key) => {
+    if (key === 'alle') filter = NO_FILTER;
+    else if (key === 'alkoholfrei') filter = { ...filter, alcoholFree: !filter.alcoholFree };
+    else filter = { ...filter, type: filter.type === key ? '' : key };
+    searchLimit = SEARCH_PAGE_SIZE;
+    render();
+    view.querySelector(`[data-filter="${key}"]`)?.focus({ preventScroll: true });
   },
   step: (delta, { id }) => stepQuantity(id, Number(delta)),
   drink: drinkBottle,

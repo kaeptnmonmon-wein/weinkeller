@@ -113,6 +113,23 @@ export const TYPE_LABELS = {
   rot: 'Rotwein', weiss: 'Weißwein', rose: 'Rosé', schaum: 'Schaumwein', suess: 'Süßwein', andere: 'Andere',
 };
 
+const ALCOHOL_FREE = /\b(alkoholfrei\w*|entalkoholisiert\w*|ohne alkohol|dealcoholi[sz]ed|alcohol free|non alcoholic|sans alcool|sin alcohol|senza alcol|analcolico)\b/;
+const NOT_ALCOHOL_FREE = /\b(nicht|kein\w*) (alkoholfrei\w*|entalkoholisiert\w*)/g;
+
+// Die eigene Angabe gilt. Fehlt sie, zählt der Text: Früher erfasste Weine tragen das Merkmal nur dort.
+export function isAlcoholFree(wine) {
+  if (typeof wine?.alcoholFree === 'boolean') return wine.alcoholFree;
+  const text = [wine?.name, wine?.producer, wine?.appellation, wine?.grapes, wine?.note, wine?.research?.summary, wine?.research?.priceNote]
+    .filter(Boolean).join(' | ');
+  return ALCOHOL_FREE.test(normalizeText(text).replace(NOT_ALCOHOL_FREE, '')) || /\b0[.,]0\s*%/.test(text);
+}
+
+export const NO_FILTER = { type: '', alcoholFree: false };
+export const isFiltering = (filter) => filter.type !== '' || filter.alcoholFree;
+
+export const selectWines = (wines, filter) => wines.filter((wine) => (filter.type === '' || wine.type === filter.type)
+  && (!filter.alcoholFree || wine.isAlcoholFree));
+
 const byWine = (a, b) => collator.compare(a.producer, b.producer)
   || collator.compare(a.name, b.name)
   || (a.vintage ?? Infinity) - (b.vintage ?? Infinity);
@@ -132,11 +149,13 @@ function decorateWine(wine, locationById, photoByWine, year) {
   const location = locationById.get(wine.locationId) ?? null;
   const place = [location?.name, wine.placeNote].filter(Boolean).join(' · ');
   const drinkWindow = effectiveWindow(wine);
+  const alcoholFree = isAlcoholFree(wine);
   return {
     ...wine,
     location,
     place,
     drinkWindow,
+    isAlcoholFree: alcoholFree,
     status: drinkStatus(drinkWindow, year),
     price: bottlePrice(wine),
     photo: photoByWine.get(wine.id)?.image ?? null,
@@ -144,6 +163,7 @@ function decorateWine(wine, locationById, photoByWine, year) {
     origin: [wine.region, wine.country].filter(Boolean).join(', '),
     searchText: buildSearchText([
       wine.producer, wine.name, wine.vintage, wine.country, wine.region, wine.appellation, wine.grapes, place, wine.note,
+      alcoholFree && 'alkoholfrei',
     ]),
   };
 }

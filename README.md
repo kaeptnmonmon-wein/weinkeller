@@ -14,6 +14,7 @@ Dieses Repository ist öffentlich, enthält aber nur den Programmcode. Weine, Fo
 - **Trinken:** Was überschritten ist, was bald getrunken werden sollte und was gerade am Höhepunkt ist.
 - **Getrunken:** Was wann getrunken wurde, mit Sternen und Notiz.
 - **Suchen:** Nach Erzeuger, Name, Jahrgang, Herkunft, Rebsorte, Standort oder Notiz. „Müller“, „mueller“ und „muller“ sind dasselbe.
+- **Filtern:** Im Reiter „Keller“ und in der Suche nach Rot, Weiß, Rosé oder Schaumwein. „Alkoholfrei“ lässt sich dazu kombinieren. „Alle“ hebt den Filter auf.
 - **Foto vergrößern:** Ein Tipp auf das Foto zeigt die Flasche groß, damit sie im Keller leicht zu finden ist. Ein Tipp auf den Namen öffnet den Wein.
 
 Einen Speichern-Knopf für die ganze App gibt es nicht. Jede Änderung wird sofort auf dem Gerät gesichert.
@@ -45,6 +46,10 @@ Als Bild schlägt die App die Vorderseite vor. Passt es nicht, genügt ein Tipp 
 **Nur das Foto tauschen:** Den Wein öffnen und „Anderes Foto“ antippen.
 
 **Was an den Chat geht:** die angehängten Fotos und der Auftrag. Die App selbst verschickt nichts.
+
+## Alkoholfreie Weine
+
+Die App erkennt sie am Text, etwa an „alkoholfrei“ oder „entalkoholisiert“ im Namen, in der Notiz oder in der Recherche. Stimmt das einmal nicht, lässt sich das Häkchen „Alkoholfrei“ im Wein von Hand setzen oder entfernen; es hat dann Vorrang.
 
 ## Trinkfenster und Preise
 
