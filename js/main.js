@@ -6,6 +6,7 @@ import { renderMain } from './views.js';
 import { closeAllOverlays, hasOverlay } from './overlay.js';
 import { initChanges } from './changes.js';
 import { MAX_BOTTLES, openWineDialog } from './dialogs.js';
+import { openCapture } from './capture.js';
 import { askAboutLastBottle, drinkBottle, openDrinkDialog, restockWine } from './drinks.js';
 import { openMenu } from './menu.js';
 
@@ -187,7 +188,7 @@ const ACTIONS = {
   restock: restockWine,
   editWine: (id) => openWineDialog(id),
   editDrink: openDrinkDialog,
-  newWine: () => openWineDialog(),
+  newWine: openCapture,
   menu: openMenu,
   moreHits: () => {
     searchLimit += SEARCH_PAGE_SIZE;

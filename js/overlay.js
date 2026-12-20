@@ -65,7 +65,11 @@ document.addEventListener('keydown', (event) => {
 
 // Formularfenster. onSubmit/onDelete dürfen werfen: die Meldung erscheint im Fenster und die
 // Eingaben bleiben stehen. onDelete gibt false zurück, wenn der Nutzer die Rückfrage verneint.
-export function showForm({ title, body, onSubmit, onDelete = null, submitLabel = 'Übernehmen' }) {
+// afterSubmit und onCancel laufen, nachdem das Fenster zu ist, und dürfen das nächste öffnen. onCancel gilt
+// nur für die Schaltfläche, nicht für Escape oder die Zurück-Geste.
+export function showForm({
+  title, body, onSubmit, onDelete = null, submitLabel = 'Übernehmen', cancelLabel = 'Abbrechen', afterSubmit = null, onCancel = null,
+}) {
   const form = document.createElement('form');
   form.className = 'panel';
   form.setAttribute('role', 'dialog');
@@ -75,7 +79,7 @@ export function showForm({ title, body, onSubmit, onDelete = null, submitLabel =
     <div class="dlg-head"><h2>${title}</h2></div>
     <div class="dlg-body">${body}<p class="formerror" role="alert" hidden></p></div>
     <div class="dlg-foot">
-      <button type="button" class="btn ghost" data-cancel>Abbrechen</button>
+      <button type="button" class="btn ghost" data-cancel>${cancelLabel}</button>
       ${onDelete ? html`<button type="button" class="btn danger" data-delete>Löschen</button>` : ''}
       <button type="submit" class="btn primary">${submitLabel}</button>
     </div>`);
@@ -84,7 +88,7 @@ export function showForm({ title, body, onSubmit, onDelete = null, submitLabel =
   const errorBox = form.querySelector('.formerror');
   const setBusy = (busy) => form.querySelectorAll('button').forEach((button) => { button.disabled = busy; });
 
-  async function run(action) {
+  async function run(action, after = null) {
     errorBox.hidden = true;
     setBusy(true);
     try {
@@ -94,6 +98,7 @@ export function showForm({ title, body, onSubmit, onDelete = null, submitLabel =
         return;
       }
       close();
+      after?.();
     } catch (error) {
       errorBox.textContent = error?.message ?? String(error);
       errorBox.hidden = false;
@@ -104,9 +109,12 @@ export function showForm({ title, body, onSubmit, onDelete = null, submitLabel =
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    run(onSubmit);
+    run(onSubmit, afterSubmit);
   });
-  form.querySelector('[data-cancel]').addEventListener('click', close);
+  form.querySelector('[data-cancel]').addEventListener('click', () => {
+    close();
+    onCancel?.();
+  });
   form.querySelector('[data-delete]')?.addEventListener('click', () => run(onDelete));
   return { form, close };
 }

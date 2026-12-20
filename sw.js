@@ -5,7 +5,7 @@
 // Fassung stehen. Jede App-Datei muss in FILES stehen; bereitstellen.sh prüft das.
 
 const CACHE_PREFIX = 'weinkeller-';
-const CACHE = 'weinkeller-v1';
+const CACHE = 'weinkeller-v2';
 
 // Alle Adressen relativ, ohne führenden Schrägstrich: Die App liegt in einem Unterverzeichnis.
 const FILES = [
@@ -23,6 +23,9 @@ const FILES = [
   'js/views.js',
   'js/overlay.js',
   'js/changes.js',
+  'js/capture.js',
+  'js/chat.js',
+  'js/photos.js',
   'js/choices.js',
   'js/dialogs.js',
   'js/drinks.js',

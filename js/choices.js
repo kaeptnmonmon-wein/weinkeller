@@ -5,7 +5,7 @@ import { normalizeText } from './model.js';
 import { field, getData, options, textOf } from './changes.js';
 
 const OTHER_COUNTRY = 'anderes';
-const COUNTRIES = ['Spanien', 'Italien', 'Frankreich', 'Deutschland', 'Österreich'];
+export const COUNTRIES = ['Spanien', 'Italien', 'Frankreich', 'Deutschland', 'Österreich'];
 
 const FAVOURITE_GRAPES = ['Riesling', 'Chardonnay', 'Grauburgunder'];
 // Je Land zuerst die weißen, dann die roten Sorten, jeweils die wichtigsten vorn.
@@ -25,14 +25,14 @@ const GRAPES = {
 /* ---------- Land ---------- */
 
 // Die fünf Kernländer zuerst, danach, was im Bestand sonst schon vorkommt.
-function countryList() {
-  const used = getData().wines.map((wine) => wine.country).filter((country) => country && !COUNTRIES.includes(country));
+function countryList(current) {
+  const used = [current, ...getData().wines.map((wine) => wine.country)].filter((country) => country && !COUNTRIES.includes(country));
   return [...COUNTRIES, ...[...new Set(used)].sort(new Intl.Collator('de').compare)];
 }
 
 export const countryField = (country = '') => html`
   ${field('w-country', 'Land', html`<select id="w-country" name="country">
-    ${options([['', '–'], ...countryList().map((name) => [name, name]), [OTHER_COUNTRY, 'Anderes Land …']], country)}</select>`)}
+    ${options([['', '–'], ...countryList(country).map((name) => [name, name]), [OTHER_COUNTRY, 'Anderes Land …']], country)}</select>`)}
   <div data-other-country hidden>${field('w-othercountry', 'Anderes Land', html`<input id="w-othercountry" name="otherCountry" autocomplete="off" placeholder="z. B. Portugal">`)}</div>`;
 
 export const readCountry = (form) => (form.elements.country.value === OTHER_COUNTRY

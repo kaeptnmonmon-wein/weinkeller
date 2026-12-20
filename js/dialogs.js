@@ -7,6 +7,8 @@ import {
   commitChanges, field, findWine, getData, options, readInteger, readPrice, textOf, wineTitle,
 } from './changes.js';
 import { formatBottles, formatDate, formatQuantity, normalizeText, QUALITY_LABELS, TYPE_LABELS } from './model.js';
+import { copyPrompt } from './chat.js';
+import { photoField, photoIdFor, wirePhoto } from './photos.js';
 import { countryField, grapeField, readCountry, wireChoices } from './choices.js';
 import { findLocationByName, nextLocationOrder } from './locations.js';
 import { isAscendingWindow, WINDOW_FIELDS } from './research.js';
@@ -32,32 +34,40 @@ const textField = (id, name, label, value, placeholder = '') => field(id, label,
 const yearField = (id, name, label, value) => field(id, label,
   html`<input id="${id}" name="${name}" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Jahr" value="${value ?? ''}">`);
 
-function researchSection({ research }) {
-  if (!research) return '';
+export function researchDetails(research) {
   const { priceLow, priceHigh, priceNote, criticScores, sources, confidence, fetchedAt, summary } = research;
   const prices = [...new Set([priceLow, priceHigh].filter((price) => price !== null))].map(formatQuantity);
-  return html`<section class="formsection">
-    <h3>Recherche${fetchedAt ? html` vom ${formatDate(fetchedAt)}` : ''}</h3>
+  return html`<h3>Recherche${fetchedAt ? html` vom ${formatDate(fetchedAt)}` : ''}</h3>
     ${prices.length ? html`<p>Preis: ${prices.join('–')} €${priceNote ? ` (${priceNote})` : ''}</p>` : ''}
     ${criticScores.length ? html`<p>Kritiker: ${criticScores.map(({ source, score, year }) => `${source || 'ohne Quelle'} ${formatQuantity(score)}${year ? ` (${year})` : ''}`).join(', ')}</p>` : ''}
     ${confidence ? html`<p>Sicherheit der Angaben: ${confidence}</p>` : ''}
     ${summary ? html`<p>${summary}</p>` : ''}
-    ${sources.map((source) => html`<p><a href="${source}" target="_blank" rel="noopener noreferrer">${source}</a></p>`)}
-  </section>`;
+    ${sources.map((source) => html`<p><a href="${source}" target="_blank" rel="noopener noreferrer">${source}</a></p>`)}`;
 }
 
-function buildBody(wine, locations, drinkWindow) {
+const researchSection = (research, isStored) => (research || isStored ? html`<section class="formsection">
+  ${research ? researchDetails(research) : html`<h3>Recherche</h3><p class="fieldnote">Noch keine Recherche vorhanden.</p>`}
+  ${isStored ? html`<button type="button" class="btn" data-copy-research>Auftrag für ${research ? 'neue ' : ''}Recherche kopieren</button>` : ''}
+</section>` : '');
+
+// wine: der gespeicherte Wein oder der Entwurf aus einer Recherche, sonst null.
+function buildBody(wine, locations, drinkWindow, intro, isStored) {
   const size = wine?.bottleSize ?? 0.75;
   const sizes = [...new Set([...BOTTLE_SIZES, size])].sort((a, b) => a - b);
   const known = locations.some((location) => location.id === wine?.locationId);
   const suggested = wine?.research?.suggestedQuality;
-  return html`
+  return html`${intro}
+    ${photoField()}
     ${field('w-name', 'Name', html`<input id="w-name" name="name" required autocomplete="off" placeholder="z. B. Riesling Kabinett" value="${wine?.name ?? ''}">`)}
     ${textField('w-producer', 'producer', 'Erzeuger', wine?.producer, 'z. B. Weingut Beispiel')}
     <div class="fieldrow">
       ${yearField('w-vintage', 'vintage', 'Jahrgang', wine?.vintage)}
       ${field('w-quantity', 'Flaschen', html`<input id="w-quantity" name="quantity" inputmode="numeric" maxlength="3" autocomplete="off" value="${wine?.quantity ?? 1}">`)}
     </div>
+    ${field('w-location', 'Standort', html`<select id="w-location" name="location">
+      ${options([['', 'ohne Standort'], ...locations.map(({ id, name }) => [id, name]), [NEW_LOCATION, '+ Neuer Standort …']], known ? wine.locationId : '')}</select>`)}
+    <div data-new-location hidden>${textField('w-newlocation', 'newLocation', 'Neuer Standort', '', 'z. B. Weinschrank')}</div>
+    ${textField('w-place', 'placeNote', 'Genauer Platz', wine?.placeNote, 'z. B. Regal 2, unten')}
     <div class="fieldrow">
       ${field('w-type', 'Weinart', html`<select id="w-type" name="type">${options([['', '–'], ...Object.entries(TYPE_LABELS)], wine?.type ?? '')}</select>`)}
       ${field('w-quality', 'Qualität', html`<select id="w-quality" name="quality">${options([['', '–'], ...Object.entries(QUALITY_LABELS)], wine?.quality ?? '')}</select>`)}
@@ -70,13 +80,6 @@ function buildBody(wine, locations, drinkWindow) {
       <div class="fieldrow">${textField('w-region', 'region', 'Region', wine?.region)}${textField('w-appellation', 'appellation', 'Appellation', wine?.appellation)}</div>
     </section>
 
-    <section class="formsection"><h3>Standort</h3>
-      ${field('w-location', 'Wo', html`<select id="w-location" name="location">
-        ${options([['', 'ohne Standort'], ...locations.map(({ id, name }) => [id, name]), [NEW_LOCATION, '+ Neuer Standort …']], known ? wine.locationId : '')}</select>`)}
-      <div data-new-location hidden>${textField('w-newlocation', 'newLocation', 'Neuer Standort', '', 'z. B. Weinschrank')}</div>
-      ${textField('w-place', 'placeNote', 'Genauer', wine?.placeNote, 'z. B. Regal 2, unten')}
-    </section>
-
     <section class="formsection"><h3>Trinkfenster</h3>
       <p class="fieldnote" data-window-origin></p>
       <div class="fieldrow">${['drinkFrom', 'drinkUntil'].map((name) => yearField(`w-${name}`, name, WINDOW_LABELS[name], drinkWindow[name]))}</div>
@@ -84,7 +87,7 @@ function buildBody(wine, locations, drinkWindow) {
       <button type="button" class="btn ghost" data-reset-window hidden>Eigenes Trinkfenster entfernen</button>
     </section>
 
-    ${wine ? researchSection(wine) : ''}
+    ${researchSection(wine?.research, isStored)}
 
     <section class="formsection"><h3>Weitere Angaben</h3>
       <div class="fieldrow">
@@ -98,8 +101,8 @@ function buildBody(wine, locations, drinkWindow) {
 /* ---------- Verhalten ---------- */
 
 // Recherchewerte sind nur vorbelegt. Zu eigenen Angaben werden sie erst, wenn Armin sie ändert.
-function wireWindow(form, wine) {
-  const researched = windowOf(wine?.research);
+function wireWindow(form, wine, research) {
+  const researched = windowOf(research);
   const origin = form.querySelector('[data-window-origin]');
   const reset = form.querySelector('[data-reset-window]');
   let isOwn = wine !== null && !isEmptyWindow(windowOf(wine));
@@ -158,11 +161,19 @@ function findDuplicate({ producer, name, vintage }) {
   return getData().wines.find((wine) => wine.vintage === vintage && key(wine) === wanted) ?? null;
 }
 
+// Ergänzt die Änderungen um ein neues Foto. Ein alter Löschvermerk für dieselbe ID muss dabei fallen.
+function withPhoto(changes, wineId, image) {
+  if (image === null) return changes;
+  const id = photoIdFor(wineId);
+  return { ...changes, puts: { ...changes.puts, photos: [{ id, wineId, image }] }, clearTombstones: [id] };
+}
+
 // Liefert 'merged', 'new' oder 'cancelled'.
-async function offerMerge(existing, quantity) {
+async function offerMerge(existing, { quantity, research }, image) {
+  const addsPhoto = image !== null && !getData().photos.some((photo) => photo.wineId === existing.id);
   const answer = await chooseAction({
     title: 'Diesen Wein gibt es schon',
-    message: `„${wineTitle(existing)}“ ist mit ${formatBottles(existing.quantity)} erfasst. Beim Hinzufügen steigt nur die Flaschenzahl; die übrigen neuen Angaben werden nicht übernommen.`,
+    message: `„${wineTitle(existing)}“ ist mit ${formatBottles(existing.quantity)} erfasst. Beim Hinzufügen steigt die Flaschenzahl${research ? ', und die neue Recherche ersetzt die alte' : ''}; die übrigen neuen Angaben werden nicht übernommen.`,
     choices: [
       { key: 'merge', label: `${formatBottles(quantity)} dort hinzufügen` },
       { key: 'new', label: 'Trotzdem neu anlegen' },
@@ -171,7 +182,8 @@ async function offerMerge(existing, quantity) {
   if (answer === null) return 'cancelled';
   if (answer === 'new') return 'new';
   const total = existing.quantity + quantity;
-  await commitChanges({ puts: { wines: [{ ...existing, quantity: total }] } }, `Jetzt ${formatBottles(total)}.`);
+  const merged = { ...existing, quantity: total, research: research ?? existing.research };
+  await commitChanges(withPhoto({ puts: { wines: [merged] } }, existing.id, addsPhoto ? image : null), `Jetzt ${formatBottles(total)}.`);
   return 'merged';
 }
 
@@ -195,22 +207,31 @@ export async function deleteWine(wineId) {
   return true;
 }
 
-export function openWineDialog(wineId = null) {
+// review (nur beim Prüfen einer Recherche): { title, draft, intro, cancelLabel, onCancel, onSaved(locationId) }
+export function openWineDialog(wineId = null, review = null) {
   const wine = wineId ? findWine(wineId) : null;
   if (wineId && !wine) return;
   const locations = [...getData().locations].sort((a, b) => a.order - b.order);
+  const base = wine ?? review?.draft ?? null;
   const own = windowOf(wine);
+  const storedPhoto = wine ? getData().photos.find((photo) => photo.wineId === wine.id) ?? null : null;
   let readWindow = null;
+  let readPhoto = null;
+  let savedLocationId = null;
 
   const { form } = showForm({
-    title: wine ? 'Wein bearbeiten' : 'Neuer Wein',
-    body: buildBody(wine, locations, isEmptyWindow(own) ? windowOf(wine?.research) : own),
+    title: review?.title ?? (wine ? 'Wein bearbeiten' : 'Neuer Wein'),
+    cancelLabel: review?.cancelLabel,
+    onCancel: review?.onCancel,
+    afterSubmit: () => review?.onSaved(savedLocationId),
+    body: buildBody(base, locations, isEmptyWindow(own) ? windowOf(base?.research) : own, review?.intro ?? '', wine !== null),
     onSubmit: async () => {
       const name = textOf(form, 'name');
       if (!name) throw new Error('Bitte einen Namen eingeben.');
       const { locationId, created } = readLocation(form);
       const record = {
-        ...wine,
+        ...base,
+        id: wine?.id ?? store.newId('wines'),
         name,
         ...Object.fromEntries(['producer', 'grapes', 'region', 'appellation', 'placeNote', 'note']
           .map((key) => [key, textOf(form, key)])),
@@ -225,20 +246,26 @@ export function openWineDialog(wineId = null) {
         locationId,
         ...readWindow(),
       };
+      const image = readPhoto();
+      savedLocationId = locationId;
       if (!wine) {
         const duplicate = findDuplicate(record);
-        const answer = duplicate ? await offerMerge(duplicate, record.quantity) : 'new';
+        const answer = duplicate ? await offerMerge(duplicate, record, image) : 'new';
         if (answer === 'cancelled') return false;
         if (answer === 'merged') return true;
       }
       const puts = created.length ? { wines: [record], locations: created } : { wines: [record] };
-      await commitChanges({ puts }, wine ? 'Übernommen.' : `„${wineTitle(record)}“ angelegt.`);
+      const changes = withPhoto({ puts }, record.id, image === (storedPhoto?.image ?? null) ? null : image);
+      if (storedPhoto && image === null) changes.deletes = { photos: [storedPhoto.id] };
+      await commitChanges(changes, wine ? 'Übernommen.' : `„${wineTitle(record)}“ angelegt.`);
       return true;
     },
     onDelete: wine && (() => deleteWine(wine.id)),
   });
-  readWindow = wireWindow(form, wine);
+  readWindow = wireWindow(form, wine, base?.research);
+  readPhoto = wirePhoto(form, storedPhoto?.image ?? null);
+  form.querySelector('[data-copy-research]')?.addEventListener('click', () => copyPrompt(wine));
   wireLocation(form);
   wireChoices(form);
-  if (!wine) form.elements.name.focus();
+  if (!base) form.elements.name.focus();
 }
