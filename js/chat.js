@@ -23,6 +23,7 @@ const FIELD_LABELS = {
 
 const emptyWine = (wine) => ({
   ref: wine?.id ?? '',
+  ...(wine ? {} : { photo: null }),
   producer: '', name: '', vintage: null, country: '', region: '', appellation: '', grapes: '', type: '', bottleSize: null,
   research: {
     fetchedAt: todayIso(), confidence: '', priceLow: null, priceHigh: null, priceNote: '', suggestedQuality: '',
@@ -40,10 +41,11 @@ function describeWine(wine) {
 }
 
 // Muss für sich allein verständlich sein: Der Chat kennt die App nicht.
-export function buildPrompt(wine = null) {
+export function buildPrompt(wine = null, photoCount = 0) {
   const task = wine
     ? `Recherchiere diesen Wein neu: ${describeWine(wine)}. Übernimm "ref" unverändert aus dem Format unten.`
     : 'Erkenne jeden Wein auf den angehängten Fotos: Erzeuger, Name, Jahrgang, Herkunft, Rebsorte. Jeder Wein bekommt einen eigenen Eintrag in "wines", derselbe Wein nur einmal. "name" ist Cuvée, Lage oder Bezeichnung ohne Erzeuger und ohne Jahrgang.';
+  const photoRule = wine ? '' : `\n- photo: Nummer des Fotos, auf dem das Etikett am besten zu sehen ist, in der Reihenfolge der angehängten Fotos ab 1${photoCount > 1 ? ` (es sollten ${photoCount} Fotos sein)` : ''}.`;
   return `${task}
 
 Suche dazu im Internet: den typischen Handelspreis in EUR als Spanne je Flasche, Kritikerbewertungen mit Quelle und das Trinkfenster in Jahren (trinkbar ab, Höhepunkt von–bis, spätestens bis) mit Quelle. Schlage eine Qualitätsstufe vor.
@@ -54,9 +56,10 @@ Gib alles in genau einem JSON-Codeblock in diesem Format aus, sonst nichts:
 
 ${JSON.stringify({ format: FORMAT, version: VERSION, wines: [emptyWine(wine)] }, null, 1)}
 
-Regeln für die Werte:
+Regeln für die Werte:${photoRule}
 - Jahre und Preise als Zahl ohne Anführungszeichen, Unbekanntes null oder "".
-- drinkFrom (trinkbar ab) <= peakFrom <= peakTo <= drinkUntil (spätestens bis).
+- drinkFrom (trinkbar ab) <= peakFrom <= peakTo <= drinkUntil (spätestens bis), jeweils eine einzelne Jahreszahl wie 2028.
+- Das Trinkfenster gehört immer in diese vier Felder, nie nur in "summary": Die App liest keine Jahre aus dem Text.
 - type: ${WINE_TYPES.join(', ')}.
 - bottleSize: Liter, z. B. 0.75.
 - confidence (Sicherheit der Angaben): hoch, mittel, gering.
@@ -66,8 +69,8 @@ Regeln für die Werte:
 }
 
 // Muss direkt im Tipp-Ereignis laufen, sonst verweigert iOS den Zugriff auf die Zwischenablage.
-export async function copyPrompt(wine = null) {
-  const prompt = buildPrompt(wine);
+export async function copyPrompt(wine = null, photoCount = 0) {
+  const prompt = buildPrompt(wine, photoCount);
   try {
     await navigator.clipboard.writeText(prompt);
     showToast('Auftrag kopiert. Jetzt im Claude-Chat einfügen.');
@@ -159,10 +162,16 @@ function readWine(raw) {
   };
   for (const field of ['vintage', 'type', 'bottleSize']) check(field, raw[field], wine[field]);
   for (const field of Object.keys(FIELD_LABELS)) if (field in research) check(field, source[field], research[field]);
+  if (!isContradictory && WINDOW_FIELDS.every((field) => research[field] === null)) {
+    issues.push('Claude hat kein Trinkfenster in die Felder eingetragen. Stehen Jahre in der Begründung, bitte von Hand übernehmen.');
+  }
   if (!wine.name) issues.push('Kein Name erkannt. Bitte ergänzen.');
 
   research.fetchedAt ||= todayIso();
-  return { ref: typeof raw.ref === 'string' ? raw.ref : '', wine, research, issues };
+  const photo = toNumber(raw.photo);
+  return {
+    ref: typeof raw.ref === 'string' ? raw.ref : '', photo: Number.isInteger(photo) && photo > 0 ? photo : null, wine, research, issues,
+  };
 }
 
 // Wirft mit einer verständlichen Meldung, wenn der Text kein brauchbares Ergebnis enthält.

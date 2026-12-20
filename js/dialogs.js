@@ -6,7 +6,9 @@ import { chooseAction, confirmAction, showForm } from './overlay.js';
 import {
   commitChanges, field, findWine, getData, options, readInteger, readPrice, textOf, wineTitle,
 } from './changes.js';
-import { formatBottles, formatDate, formatQuantity, normalizeText, QUALITY_LABELS, TYPE_LABELS } from './model.js';
+import {
+  estimatePrice, formatBottles, formatDate, formatQuantity, normalizeText, QUALITY_LABELS, TYPE_LABELS,
+} from './model.js';
 import { copyPrompt } from './chat.js';
 import { photoField, photoIdFor, wirePhoto } from './photos.js';
 import { countryField, grapeField, readCountry, wireChoices } from './choices.js';
@@ -56,6 +58,7 @@ function buildBody(wine, locations, drinkWindow, intro, isStored) {
   const sizes = [...new Set([...BOTTLE_SIZES, size])].sort((a, b) => a - b);
   const known = locations.some((location) => location.id === wine?.locationId);
   const suggested = wine?.research?.suggestedQuality;
+  const price = wine?.purchasePrice ?? estimatePrice(wine?.research);
   return html`${intro}
     ${photoField()}
     ${field('w-name', 'Name', html`<input id="w-name" name="name" required autocomplete="off" placeholder="z. B. Riesling Kabinett" value="${wine?.name ?? ''}">`)}
@@ -92,8 +95,9 @@ function buildBody(wine, locations, drinkWindow, intro, isStored) {
     <section class="formsection"><h3>Weitere Angaben</h3>
       <div class="fieldrow">
         ${field('w-size', 'Flaschengröße', html`<select id="w-size" name="bottleSize">${options(sizes.map((liters) => [String(liters), `${String(liters).replace('.', ',')} l`]), String(size))}</select>`)}
-        ${field('w-price', 'Kaufpreis je Flasche', html`<input id="w-price" name="purchasePrice" inputmode="decimal" autocomplete="off" placeholder="€" value="${wine?.purchasePrice == null ? '' : formatQuantity(wine.purchasePrice)}">`)}
+        ${field('w-price', 'Preis je Flasche', html`<input id="w-price" name="purchasePrice" inputmode="decimal" autocomplete="off" placeholder="€" value="${price === null ? '' : formatQuantity(price)}">`)}
       </div>
+      <p class="fieldnote" data-price-origin hidden></p>
       ${field('w-note', 'Notiz', html`<textarea id="w-note" name="note">${wine?.note ?? ''}</textarea>`)}
     </section>`;
 }
@@ -187,6 +191,24 @@ async function offerMerge(existing, { quantity, research }, image) {
   return 'merged';
 }
 
+// Wie beim Trinkfenster: Die Schätzung steht nur im Feld und wird erst durch eine Änderung zum eigenen Preis.
+// So zieht sie bei einer neuen Recherche von selbst nach.
+function wirePrice(form, wine) {
+  const estimate = estimatePrice(wine?.research);
+  const origin = form.querySelector('[data-price-origin]');
+  const input = form.elements.purchasePrice;
+  let isOwn = wine?.purchasePrice != null;
+  const sync = () => {
+    origin.hidden = estimate === null;
+    origin.textContent = isOwn
+      ? `Eigener Preis. Schätzung aus der Recherche: ${formatQuantity(estimate ?? 0)} €. Feld leeren, um sie zu verwenden.`
+      : 'Geschätzt aus der Recherche. Zum Ändern einfach überschreiben.';
+  };
+  input.addEventListener('input', () => { isOwn = input.value.trim() !== ''; sync(); });
+  sync();
+  return () => (isOwn ? readPrice(form, 'purchasePrice', 'Preis') : null);
+}
+
 // false, wenn die Rückfrage verneint wird.
 export async function deleteWine(wineId) {
   const wine = findWine(wineId);
@@ -207,7 +229,7 @@ export async function deleteWine(wineId) {
   return true;
 }
 
-// review (nur beim Prüfen einer Recherche): { title, draft, intro, cancelLabel, onCancel, onSaved(locationId) }
+// review (nur beim Prüfen einer Recherche): { title, draft, image, photos, intro, cancelLabel, onCancel, onSaved(locationId) }
 export function openWineDialog(wineId = null, review = null) {
   const wine = wineId ? findWine(wineId) : null;
   if (wineId && !wine) return;
@@ -217,6 +239,7 @@ export function openWineDialog(wineId = null, review = null) {
   const storedPhoto = wine ? getData().photos.find((photo) => photo.wineId === wine.id) ?? null : null;
   let readWindow = null;
   let readPhoto = null;
+  let readOwnPrice = null;
   let savedLocationId = null;
 
   const { form } = showForm({
@@ -242,7 +265,7 @@ export function openWineDialog(wineId = null, review = null) {
         type: form.elements.type.value,
         quality: form.elements.quality.value,
         bottleSize: Number(form.elements.bottleSize.value),
-        purchasePrice: readPrice(form, 'purchasePrice', 'Kaufpreis'),
+        purchasePrice: readOwnPrice(),
         locationId,
         ...readWindow(),
       };
@@ -263,7 +286,8 @@ export function openWineDialog(wineId = null, review = null) {
     onDelete: wine && (() => deleteWine(wine.id)),
   });
   readWindow = wireWindow(form, wine, base?.research);
-  readPhoto = wirePhoto(form, storedPhoto?.image ?? null);
+  readOwnPrice = wirePrice(form, base);
+  readPhoto = wirePhoto(form, storedPhoto?.image ?? review?.image ?? null, review?.photos);
   form.querySelector('[data-copy-research]')?.addEventListener('click', () => copyPrompt(wine));
   wireLocation(form);
   wireChoices(form);

@@ -30,21 +30,79 @@ export async function shrinkPhoto(file) {
   }
 }
 
+/* ---------- Fotos des laufenden Erfassens ---------- */
+
+// iOS kann die App beenden, während Armin im Chat ist. Deshalb liegen die kleinen Bilder bis zum Ende des
+// Prüfens zusätzlich im localStorage; in die Datenbank kommen sie erst mit dem Wein.
+const BATCH_KEY = 'weinkeller-erfassung';
+export const MAX_BATCH = 20;
+
+const isJpeg = (value) => typeof value === 'string' && value.startsWith('data:image/jpeg;base64,');
+
+function loadBatch() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(BATCH_KEY));
+    return Array.isArray(stored) ? stored.slice(0, MAX_BATCH).map((image) => (isJpeg(image) ? image : null)) : [];
+  } catch {
+    return [];
+  }
+}
+
+let batch = loadBatch();
+
+// null steht für ein unlesbares Bild: Sein Platz bleibt frei, damit die Nummern zum Chat passen.
+export const getBatch = () => batch;
+
+export function setBatch(images) {
+  batch = images;
+  try {
+    if (images.length === 0) localStorage.removeItem(BATCH_KEY);
+    else localStorage.setItem(BATCH_KEY, JSON.stringify(images));
+  } catch { /* Ohne Zwischenlager gelten die Bilder, solange die App offen ist. */ }
+}
+
+// Nacheinander statt gleichzeitig: Viele große Bilder auf einmal sprengen am iPhone den Speicher.
+export async function shrinkAll(files) {
+  const images = [];
+  for (const file of files) images.push(await shrinkPhoto(file).catch(() => null));
+  return images;
+}
+
+/* ---------- Foto im Wein-Dialog ---------- */
+
 // Ohne „capture“: So bietet das iPhone Kamera und Mediathek an.
 export const photoField = () => html`<div class="photofield">
   <img data-photo-preview alt="Etikett" hidden>
   <label class="btn photobtn"><span data-photo-label></span><input type="file" name="photo" accept="image/*"></label>
   <button type="button" class="btn ghost" data-photo-remove hidden>Entfernen</button>
-</div>`;
+</div>
+<div class="photostrip" data-photo-choices hidden></div>`;
 
+// choices: Bilder des laufenden Erfassens, um eine falsche Zuordnung mit einem Tipp zu berichtigen.
 // Liefert eine Funktion, die das gewählte Bild oder null zurückgibt.
-export function wirePhoto(form, initial) {
+export function wirePhoto(form, initial, choices = []) {
   let image = initial;
   const preview = form.querySelector('[data-photo-preview]');
   const remove = form.querySelector('[data-photo-remove]');
   const label = form.querySelector('[data-photo-label]');
   const errorBox = form.querySelector('.formerror');
+  const strip = form.querySelector('[data-photo-choices]');
+  const buttons = choices.length < 2 ? [] : choices.map((choice, index) => {
+    if (choice === null) return null;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('aria-label', `Foto ${index + 1} verwenden`);
+    const thumb = document.createElement('img');
+    thumb.src = choice;
+    thumb.alt = '';
+    button.append(thumb);
+    button.addEventListener('click', () => { image = choice; sync(); });
+    return { button, choice };
+  }).filter(Boolean);
+  strip.replaceChildren(...buttons.map(({ button }) => button));
+  strip.hidden = buttons.length === 0;
   const sync = () => {
+    for (const { button, choice } of buttons) button.setAttribute('aria-pressed', String(choice === image));
     preview.hidden = remove.hidden = image === null;
     if (image === null) preview.removeAttribute('src');
     else preview.src = image;

@@ -202,3 +202,11 @@ body.overlay-open { overflow: hidden; }
 .capturesteps li { margin-bottom: 14px; }
 .capturesteps li::marker { color: var(--muted); font-weight: 700; }
 .capturesteps li span + .btn { margin-top: 8px; }
+
+.photostrip { display: flex; gap: 8px; overflow-x: auto; margin: 0 0 12px; padding: 3px; }
+.photostrip[hidden] { display: none; }
+.photostrip img { display: block; width: 48px; height: 64px; object-fit: cover; border-radius: 6px; }
+.photostrip button { flex: none; padding: 0; border: 2px solid transparent; border-radius: 8px; background: none; }
+.photostrip button[aria-pressed="true"] { border-color: var(--accent); }
+.photostrip span { flex: none; min-width: 48px; text-align: center; color: var(--muted); }
+.capturesteps .photostrip { margin: 8px 0 0; }

@@ -5,6 +5,7 @@ import { showForm, showPanel, showToast } from './overlay.js';
 import { commitChanges, findWine, wineTitle } from './changes.js';
 import { openWineDialog, researchDetails } from './dialogs.js';
 import { copyPrompt, readResult } from './chat.js';
+import { getBatch, MAX_BATCH, setBatch, shrinkAll } from './photos.js';
 import { effectiveWindow, formatWindow, formatWines } from './model.js';
 
 // Erkannte Weine, die noch niemand geprüft hat. Bleibt erhalten, wenn das Fenster versehentlich zugeht.
@@ -20,8 +21,12 @@ export function openCapture() {
       <section class="capturesteps">
         <h3>Mit Foto</h3>
         <ol>
+          <li><label class="btn wide photobtn"><span data-batch-label></span><input type="file" name="batch" accept="image/*" multiple></label>
+            <div class="photostrip" data-batch hidden></div>
+            <p class="fieldnote" data-batch-note></p>
+            <button type="button" class="btn ghost" data-capture="discard" hidden>Fotos verwerfen</button></li>
           <li><button type="button" class="btn primary wide" data-capture="copy">Auftrag kopieren</button></li>
-          <li><span>Im Claude-Chat einfügen, <strong>ein oder mehrere Etikettenfotos</strong> anhängen und senden.</span>
+          <li><span>Im Claude-Chat einfügen, <strong>dieselben Fotos in derselben Reihenfolge</strong> anhängen und senden.</span>
             <a class="btn wide" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Claude öffnen</a></li>
           <li><span>Die Antwort kopieren, am besten mit dem Kopierknopf am Codeblock, und hierher zurückkommen.</span></li>
           <li><button type="button" class="btn primary wide" data-capture="paste">Ergebnis einfügen</button></li>
@@ -30,11 +35,17 @@ export function openCapture() {
       <section class="formsection"><h3>Ohne Foto</h3>
         <button type="button" class="btn wide" data-capture="manual">Von Hand eingeben</button></section>`,
   });
+  wireBatch(panel);
   panel.addEventListener('click', (event) => {
     const action = event.target.closest('[data-capture]')?.dataset.capture;
     if (!action) return;
     if (action === 'copy') {
-      copyPrompt();
+      copyPrompt(null, getBatch().length);
+      return;
+    }
+    if (action === 'discard') {
+      setBatch([]);
+      showBatch(panel);
       return;
     }
     if (action === 'paste') {
@@ -44,6 +55,51 @@ export function openCapture() {
     close();
     if (action === 'continue') reviewNext();
     else openWineDialog();
+  });
+}
+
+const DEFAULT_NOTE = 'Am besten vorher mit der Kamera-App aufnehmen, ein Foto je Flasche: Dann findest du sie auch im Chat. Ohne Auswahl hier geht es auch, nur ohne Bild.';
+
+function showBatch(panel, note = '') {
+  const images = getBatch();
+  const strip = panel.querySelector('[data-batch]');
+  strip.replaceChildren(...images.map((image, index) => {
+    const figure = document.createElement('span');
+    const number = document.createElement('small');
+    number.textContent = index + 1;
+    if (image !== null) {
+      const thumb = document.createElement('img');
+      thumb.src = image;
+      thumb.alt = `Foto ${index + 1}`;
+      figure.append(thumb);
+    }
+    figure.append(number);
+    return figure;
+  }));
+  strip.hidden = panel.querySelector('[data-capture="discard"]').hidden = images.length === 0;
+  panel.querySelector('[data-batch-label]').textContent = images.length === 0 ? 'Fotos auswählen' : 'Andere Fotos auswählen';
+  panel.querySelector('[data-batch-note]').textContent = note
+    || (images.length === 0 ? DEFAULT_NOTE : 'Die Nummern zeigen die Reihenfolge für den Chat.');
+}
+
+function wireBatch(panel) {
+  showBatch(panel);
+  const input = panel.querySelector('[name="batch"]');
+  input.addEventListener('change', async () => {
+    const files = [...input.files];
+    input.value = '';
+    if (files.length === 0) return;
+    if (files.length > MAX_BATCH) {
+      showBatch(panel, `Bitte höchstens ${MAX_BATCH} Fotos auf einmal auswählen.`);
+      return;
+    }
+    input.disabled = true;
+    panel.querySelector('[data-batch-label]').textContent = 'Fotos werden verkleinert …';
+    const images = await shrinkAll(files);
+    input.disabled = false;
+    const failed = images.flatMap((image, index) => (image === null ? [index + 1] : []));
+    setBatch(failed.length === images.length ? [] : images);
+    showBatch(panel, failed.length ? `Nicht lesbar: Foto ${failed.join(', ')}.` : '');
   });
 }
 
@@ -77,14 +133,25 @@ function openPasteDialog(text, message) {
   });
 }
 
+// Ohne brauchbare Nummer wird nur zugeordnet, was eindeutig ist; lieber kein Bild als ein falsches.
+function pickPhoto(photos, result, index, count) {
+  if (photos.length === 1) return photos[0];
+  if (result.photo !== null) return photos[result.photo - 1] ?? null;
+  return photos.length === count ? photos[index] : null;
+}
+
 function accept(results) {
-  queue = [...queue, ...results];
+  const photos = getBatch();
+  const entries = results.map((result, index) => ({ ...result, photos, image: pickPhoto(photos, result, index, results.length) }));
+  queue = [...queue, ...entries];
   total = queue.length;
   reviewNext();
 }
 
 function finishCurrent() {
-  queue.shift();
+  const { photos } = queue.shift();
+  // Inzwischen neu gewählte Fotos gehören schon zum nächsten Durchgang.
+  if (photos === getBatch() && !queue.some((entry) => entry.photos === photos)) setBatch([]);
   if (queue.length > 0) reviewNext();
   else showToast('Alle Weine geprüft.');
 }
@@ -101,11 +168,13 @@ function reviewNext() {
 const issueList = (issues) => (issues.length
   ? html`<div class="fieldhint">${issues.map((issue) => html`<p>${issue}</p>`)}</div>` : '');
 
-function reviewWine({ wine, research, issues }, position) {
+function reviewWine({ wine, research, issues, image, photos }, position) {
   openWineDialog(null, {
     title: `Erkannten Wein prüfen${position}`,
     draft: { ...wine, bottleSize: wine.bottleSize ?? undefined, research, quality: research.suggestedQuality, locationId: lastLocationId },
-    intro: html`<p class="fieldnote">Bitte mit dem Etikett vergleichen. Zu ergänzen sind meist nur Flaschen, Standort und Foto.</p>${issueList(issues)}`,
+    image,
+    photos,
+    intro: html`<p class="fieldnote">Bitte mit dem Etikett vergleichen. ${image ? 'Passt das Foto? Zu ergänzen sind meist nur Flaschen und Standort.' : 'Zu ergänzen sind meist nur Flaschen, Standort und Foto.'}</p>${issueList(issues)}`,
     cancelLabel: 'Überspringen',
     onCancel: finishCurrent,
     onSaved: (locationId) => {

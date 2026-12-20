@@ -115,12 +115,15 @@ const byWine = (a, b) => collator.compare(a.producer, b.producer)
   || collator.compare(a.name, b.name)
   || (a.vintage ?? Infinity) - (b.vintage ?? Infinity);
 
-// Für die Orientierung genügt die Mitte der Handelsspanne; ohne Recherche zählt der Kaufpreis.
-function bottlePrice({ research, purchasePrice }) {
+// Mitte der Handelsspanne, auf halbe Euro gerundet: Mehr Genauigkeit gäbe die Schätzung nicht her.
+export function estimatePrice(research) {
   const prices = [research?.priceLow, research?.priceHigh].filter((price) => price != null);
-  if (prices.length > 0) return prices.reduce((sum, price) => sum + price, 0) / prices.length;
-  return purchasePrice ?? null;
+  if (prices.length === 0) return null;
+  return Math.round((prices.reduce((sum, price) => sum + price, 0) / prices.length) * 2) / 2;
 }
+
+// Der eigene Preis hat Vorrang vor der Schätzung.
+const bottlePrice = ({ research, purchasePrice }) => purchasePrice ?? estimatePrice(research);
 
 function decorateWine(wine, locationById, photoByWine, year) {
   // Verweist locationId ins Leere, gilt der Wein als „ohne Standort“, statt zu verschwinden.
