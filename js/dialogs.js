@@ -172,19 +172,27 @@ function withPhoto(changes, wineId, image) {
   return { ...changes, puts: { ...changes.puts, photos: [{ id, wineId, image }] }, clearTombstones: [id] };
 }
 
-// Liefert 'merged', 'new' oder 'cancelled'.
+// Liefert 'merged', 'new' oder 'cancelled'. „Erneuern“ ist für ein zweites Einscannen desselben Weins, etwa mit
+// einem besseren Foto: Dabei darf die Flaschenzahl nicht steigen.
 async function offerMerge(existing, { quantity, research }, image) {
   const addsPhoto = image !== null && !getData().photos.some((photo) => photo.wineId === existing.id);
+  const renewal = [image !== null && 'Foto', research && 'Recherche'].filter(Boolean).join(' und ');
   const answer = await chooseAction({
     title: 'Diesen Wein gibt es schon',
-    message: `„${wineTitle(existing)}“ ist mit ${formatBottles(existing.quantity)} erfasst. Beim Hinzufügen steigt die Flaschenzahl${research ? ', und die neue Recherche ersetzt die alte' : ''}; die übrigen neuen Angaben werden nicht übernommen.`,
+    message: `„${wineTitle(existing)}“ ist mit ${formatBottles(existing.quantity)} erfasst. Beim Hinzufügen steigt die Flaschenzahl${research ? ', und die neue Recherche ersetzt die alte' : ''}; die übrigen neuen Angaben werden nicht übernommen.${renewal ? ' Beim Erneuern bleibt die Flaschenzahl gleich.' : ''}`,
     choices: [
       { key: 'merge', label: `${formatBottles(quantity)} dort hinzufügen` },
+      ...(renewal ? [{ key: 'renew', label: `Nur ${renewal} erneuern` }] : []),
       { key: 'new', label: 'Trotzdem neu anlegen' },
     ],
   });
   if (answer === null) return 'cancelled';
   if (answer === 'new') return 'new';
+  if (answer === 'renew') {
+    const renewed = { ...existing, research: research ?? existing.research };
+    await commitChanges(withPhoto({ puts: { wines: [renewed] } }, existing.id, image), `${renewal} erneuert.`);
+    return 'merged';
+  }
   const total = existing.quantity + quantity;
   const merged = { ...existing, quantity: total, research: research ?? existing.research };
   await commitChanges(withPhoto({ puts: { wines: [merged] } }, existing.id, addsPhoto ? image : null), `Jetzt ${formatBottles(total)}.`);

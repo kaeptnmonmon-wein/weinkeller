@@ -11,6 +11,7 @@ import { showPhoto } from './photos.js';
 import { openCapture } from './capture.js';
 import { askAboutLastBottle, drinkBottle, openDrinkDialog, restockWine } from './drinks.js';
 import { initMenu, openMenu } from './menu.js';
+import { watchForUpdate } from './update.js';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -239,6 +240,7 @@ async function start() {
   initChanges({ getData: () => data, flush, refresh });
   initMenu();
   restoreBatch();
+  watchForUpdate(navigator.serviceWorker, flush);
   query = searchInput.value; // schon während des Ladens getippt
   initHistory();
   render();

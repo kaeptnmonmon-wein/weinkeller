@@ -44,8 +44,8 @@ function describeWine(wine) {
 export function buildPrompt(wine = null, photoCount = 0) {
   const task = wine
     ? `Recherchiere diesen Wein neu: ${describeWine(wine)}. Übernimm "ref" unverändert aus dem Format unten.`
-    : 'Erkenne jeden Wein auf den angehängten Fotos: Erzeuger, Name, Jahrgang, Herkunft, Rebsorte. Jeder Wein bekommt einen eigenen Eintrag in "wines", derselbe Wein nur einmal. "name" ist Cuvée, Lage oder Bezeichnung ohne Erzeuger und ohne Jahrgang.';
-  const photoRule = wine ? '' : `\n- photo: Nummer des Fotos, auf dem das Etikett am besten zu sehen ist, in der Reihenfolge der angehängten Fotos ab 1${photoCount > 1 ? ` (es sollten ${photoCount} Fotos sein)` : ''}.`;
+    : 'Erkenne jeden Wein auf den angehängten Fotos: Erzeuger, Name, Jahrgang, Herkunft, Rebsorte. Mehrere Fotos können dieselbe Flasche zeigen, etwa Vorder- und Rückseite; nutze sie gemeinsam. Jeder Wein bekommt einen eigenen Eintrag in "wines", derselbe Wein nur einmal. "name" ist Cuvée, Lage oder Bezeichnung ohne Erzeuger und ohne Jahrgang.';
+  const photoRule = wine ? '' : `\n- photo: Nummer des Fotos, das die Vorderseite dieser Flasche am besten zeigt, auch wenn du den Wein an der Rückseite erkannt hast; eine Rückseite nur, wenn es keine Vorderseite gibt. Gezählt wird in der Reihenfolge der angehängten Fotos ab 1${photoCount > 1 ? ` (es sollten ${photoCount} Fotos sein)` : ''}.`;
   return `${task}
 
 Suche dazu im Internet: den typischen Handelspreis in EUR als Spanne je Flasche, Kritikerbewertungen mit Quelle und das Trinkfenster in Jahren (trinkbar ab, Höhepunkt von–bis, spätestens bis) mit Quelle. Schlage eine Qualitätsstufe vor.

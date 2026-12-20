@@ -58,7 +58,7 @@ export function openCapture() {
   });
 }
 
-const DEFAULT_NOTE = 'Am besten vorher mit der Kamera-App aufnehmen, ein Foto je Flasche: Dann findest du sie auch im Chat. Ohne Auswahl hier geht es auch, nur ohne Bild.';
+const DEFAULT_NOTE = 'Am besten vorher mit der Kamera-App aufnehmen, dann findest du sie auch im Chat. Vorder- und Rückseite helfen beim Erkennen; gezeigt wird später die Vorderseite.';
 
 function showBatch(panel, note = '') {
   const photos = getBatch();
@@ -175,7 +175,7 @@ function reviewWine({ wine, research, issues, shot, photos }, position) {
     draft: { ...wine, bottleSize: wine.bottleSize ?? undefined, research, quality: research.suggestedQuality, locationId: lastLocationId },
     photo,
     photos,
-    intro: html`<p class="fieldnote">Bitte mit dem Etikett vergleichen. ${photo ? 'Passt das Foto? Zu ergänzen sind meist nur Flaschen und Standort.' : 'Zu ergänzen sind meist nur Flaschen, Standort und Foto.'}</p>${issueList(issues)}`,
+    intro: html`<p class="fieldnote">Bitte mit dem Etikett vergleichen. ${photo ? `Passt das Foto?${photos.length > 1 ? ' Sonst unten ein anderes antippen.' : ''} Zu ergänzen sind meist nur Flaschen und Standort.` : 'Zu ergänzen sind meist nur Flaschen, Standort und Foto.'}</p>${issueList(issues)}`,
     cancelLabel: 'Überspringen',
     onCancel: finishCurrent,
     onSaved: (locationId) => {

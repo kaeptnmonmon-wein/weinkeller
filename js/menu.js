@@ -7,6 +7,7 @@ import { pasteResult } from './capture.js';
 import { openLocationManager } from './locations.js';
 import { buildExports, collectData, deliverFile, importBackup } from './exchange.js';
 import { formatTimestamp } from './model.js';
+import { APP_VERSION } from './update.js';
 
 const REMINDER_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -87,6 +88,11 @@ function showHelp() {
   showPanel({
     title: 'Kurzanleitung',
     body: html`<div class="help">
+      <h3>Weine erfassen</h3>
+      <p>Flaschen mit der Kamera-App fotografieren, am besten Vorder- und Rückseite. Dann „+ Wein“ und den fünf Schritten folgen. Jeden Wein vor dem Übernehmen mit dem Etikett vergleichen.</p>
+      <p>Ist ein Wein schon erfasst, fragt die App nach: Flaschen hinzufügen oder nur Foto und Recherche erneuern.</p>
+      <h3>Flasche finden</h3>
+      <p>Ein Tipp auf das Foto zeigt es groß, ein Tipp auf den Namen öffnet den Wein.</p>
       <h3>Wo liegen die Daten?</h3>
       <p>Nur auf diesem Gerät, im Speicher der App. Es gibt kein Konto und keinen Server. Wer die App vom Home-Bildschirm löscht, löscht auch die Weine.</p>
       <h3>Sichern</h3>
@@ -131,7 +137,8 @@ export async function openMenu() {
       <label class="menuitem menucheck"><input type="checkbox" name="withPhotos" ${withPhotos ? html`checked` : ''}><span>Fotos mitsichern<small data-size></small></span></label>
       <button type="button" class="menuitem" data-menu-action="export-csv" ${disabled}>Liste als CSV<small>Für Numbers oder Excel, keine Sicherung</small></button>
       <button type="button" class="menuitem" data-menu-action="import">Sicherung einlesen<small>JSON oder HTML, führt mit dem Bestand zusammen</small></button>
-      <button type="button" class="menuitem" data-menu-action="help">Kurzanleitung<small>Sichern, zurückholen, abgleichen</small></button>
+      <button type="button" class="menuitem" data-menu-action="help">Kurzanleitung<small>Erfassen, sichern, zurückholen, abgleichen</small></button>
+      <p class="backupnote">Fassung ${APP_VERSION}</p>
     </div>`,
   });
 

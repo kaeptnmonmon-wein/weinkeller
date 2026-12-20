@@ -197,3 +197,6 @@ button.thumb { padding: 0; border: none; cursor: zoom-in; }
 .segmented button { min-height: 44px; padding: 0 14px; border: none; background: var(--surface); color: var(--muted); font-size: 13.5px; font-weight: 600; }
 .segmented button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 .segmented button:focus-visible { outline-offset: -3px; }
+
+.updatebar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 8px 8px 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--accent-soft); font-size: 14px; }
+.updatebar .btn { flex: none; white-space: nowrap; }
