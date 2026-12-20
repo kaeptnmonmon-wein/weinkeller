@@ -68,7 +68,9 @@ export const STATUS = {
   unknown: { label: 'Trinkfenster unbekannt', tone: 'unknown' },
 };
 
-const hasWindow = (source) => Boolean(source) && WINDOW_FIELDS.some((field) => source[field] != null);
+export function hasWindow(source) {
+  return Boolean(source) && WINDOW_FIELDS.some((field) => source[field] != null);
+}
 
 // Das eigene Fenster gilt ganz oder gar nicht. Feldweise gemischt könnten sich die Jahre widersprechen.
 export function effectiveWindow(wine) {

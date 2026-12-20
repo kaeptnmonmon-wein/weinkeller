@@ -8,7 +8,7 @@ import { initChanges } from './changes.js';
 import { MAX_BOTTLES, openWineDialog } from './dialogs.js';
 import { openCapture } from './capture.js';
 import { askAboutLastBottle, drinkBottle, openDrinkDialog, restockWine } from './drinks.js';
-import { openMenu } from './menu.js';
+import { initMenu, openMenu } from './menu.js';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
@@ -231,6 +231,7 @@ async function start() {
   await store.initStore();
   await loadData();
   initChanges({ getData: () => data, flush, refresh });
+  initMenu();
   query = searchInput.value; // schon während des Ladens getippt
   initHistory();
   render();

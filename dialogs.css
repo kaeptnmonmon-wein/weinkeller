@@ -210,3 +210,8 @@ body.overlay-open { overflow: hidden; }
 .photostrip button[aria-pressed="true"] { border-color: var(--accent); }
 .photostrip span { flex: none; min-width: 48px; text-align: center; color: var(--muted); }
 .capturesteps .photostrip { margin: 8px 0 0; }
+
+.backupnote { margin: 0; padding: 14px 18px 6px; font-size: 13px; color: var(--muted); }
+.backupnote.due { color: var(--warn); font-weight: 600; }
+.menucheck { display: flex; align-items: center; gap: 12px; }
+.menucheck input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }

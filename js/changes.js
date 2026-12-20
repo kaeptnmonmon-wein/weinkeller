@@ -12,6 +12,8 @@ export function initChanges(options) {
 }
 
 export const getData = () => hooks.getData();
+export const flushChanges = () => hooks.flush();
+export const refreshData = () => hooks.refresh();
 export const findWine = (wineId) => getData().wines.find((wine) => wine.id === wineId) ?? null;
 
 // Was zusammengehört, läuft in einem einzigen commit() – entweder alles oder nichts.
