@@ -6,7 +6,6 @@ import { commitChanges, findWine, wineTitle } from './changes.js';
 import { openWineDialog, researchDetails } from './dialogs.js';
 import { copyPrompt, readResult } from './chat.js';
 import { getBatch, MAX_BATCH, readPhotos, setBatch } from './batch.js';
-import { cropPhoto } from './crop.js';
 import { effectiveWindow, formatWindow, formatWines } from './model.js';
 
 // Erkannte Weine, die noch niemand geprüft hat. Bleibt erhalten, wenn das Fenster versehentlich zugeht.
@@ -169,16 +168,8 @@ function reviewNext() {
 const issueList = (issues) => (issues.length
   ? html`<div class="fieldhint">${issues.map((issue) => html`<p>${issue}</p>`)}</div>` : '');
 
-// Schneidet auf das Etikett zu, wenn Claude seine Lage genannt hat; sonst gilt das ganze Foto.
-async function preparePhoto(shot, box) {
-  if (!shot) return null;
-  const whole = { image: shot.thumb, source: shot.full, box: null };
-  if (!box) return whole;
-  return cropPhoto(shot.full, box).then((image) => ({ ...whole, image, box })).catch(() => whole);
-}
-
-async function reviewWine({ wine, research, issues, shot, labelBox, photos }, position) {
-  const photo = await preparePhoto(shot, labelBox);
+function reviewWine({ wine, research, issues, shot, photos }, position) {
+  const photo = shot && { image: shot.thumb, source: shot.full, box: null };
   openWineDialog(null, {
     title: `Erkannten Wein prüfen${position}`,
     draft: { ...wine, bottleSize: wine.bottleSize ?? undefined, research, quality: research.suggestedQuality, locationId: lastLocationId },

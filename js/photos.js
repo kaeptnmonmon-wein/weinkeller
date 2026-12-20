@@ -2,14 +2,25 @@
 // Gespeichert wird nur das kleine Bild, nie das Original.
 
 import { html } from './html.js';
+import { showPanel } from './overlay.js';
 import { openCropDialog, readPhoto } from './crop.js';
 
 // Feste ID aus der Wein-ID: Zwei Geräte meinen beim Abgleich damit dasselbe Foto.
 export const photoIdFor = (wineId) => `pho_${wineId.replace(/^wine_/, '')}`;
 
+// Groß genug, um die Flasche im Regal wiederzuerkennen. Ein Tipp auf das Bild schließt es wieder.
+export function showPhoto(image, title, details = []) {
+  const { panel, close } = showPanel({
+    title,
+    body: html`${details.filter(Boolean).map((line) => html`<p class="fieldnote">${line}</p>`)}
+      <img class="photolarge" src="${image}" alt="Foto: ${title}">`,
+  });
+  panel.querySelector('.photolarge').addEventListener('click', close);
+}
+
 // Ohne „capture“: So bietet das iPhone Kamera und Mediathek an.
 export const photoField = () => html`<div class="photofield">
-  <img data-photo-preview alt="Etikett" hidden>
+  <button type="button" class="photozoom" data-photo-zoom aria-label="Foto vergrößern" hidden><img data-photo-preview alt=""></button>
   <label class="btn photobtn"><span data-photo-label></span><input type="file" name="photo" accept="image/*"></label>
   <button type="button" class="btn" data-photo-crop hidden>Zuschneiden</button>
   <button type="button" class="btn ghost" data-photo-remove hidden>Entfernen</button>
@@ -25,6 +36,7 @@ export function wirePhoto(form, initial, choices = []) {
   let photo = initial ?? NO_PHOTO;
   const find = (name) => form.querySelector(`[data-photo-${name}]`);
   const preview = find('preview');
+  const zoom = find('zoom');
   const remove = find('remove');
   const crop = find('crop');
   const label = find('label');
@@ -35,7 +47,7 @@ export function wirePhoto(form, initial, choices = []) {
     photo = next;
     const isEmpty = photo.image === null;
     for (const { button, full } of buttons) button.setAttribute('aria-pressed', String(full === photo.source));
-    preview.hidden = remove.hidden = crop.hidden = isEmpty;
+    zoom.hidden = remove.hidden = crop.hidden = isEmpty;
     if (isEmpty) preview.removeAttribute('src');
     else preview.src = photo.image;
     label.textContent = isEmpty ? 'Foto hinzufügen' : 'Anderes Foto';
@@ -77,6 +89,7 @@ export function wirePhoto(form, initial, choices = []) {
     const { source, box } = photo;
     openCropDialog(source, box, (image, newBox) => select({ image, source, box: newBox }));
   });
+  zoom.addEventListener('click', () => showPhoto(photo.box ? photo.image : photo.source, 'Foto'));
   remove.addEventListener('click', () => select(NO_PHOTO));
   select(photo);
   return () => photo.image;

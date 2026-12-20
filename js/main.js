@@ -7,6 +7,7 @@ import { closeAllOverlays, hasOverlay } from './overlay.js';
 import { initChanges } from './changes.js';
 import { MAX_BOTTLES, openWineDialog } from './dialogs.js';
 import { restoreBatch } from './batch.js';
+import { showPhoto } from './photos.js';
 import { openCapture } from './capture.js';
 import { askAboutLastBottle, drinkBottle, openDrinkDialog, restockWine } from './drinks.js';
 import { initMenu, openMenu } from './menu.js';
@@ -188,6 +189,10 @@ const ACTIONS = {
   drink: drinkBottle,
   restock: restockWine,
   editWine: (id) => openWineDialog(id),
+  photo: (id) => {
+    const wine = cellar.wines.find((candidate) => candidate.id === id);
+    if (wine?.photo) showPhoto(wine.photo, wine.title, [wine.producer, wine.place]);
+  },
   editDrink: openDrinkDialog,
   newWine: openCapture,
   menu: openMenu,

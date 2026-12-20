@@ -4,14 +4,12 @@
 import { html } from './html.js';
 import { showForm } from './overlay.js';
 
-const MAX_EDGE = 400;        // was beim Wein gespeichert wird
+const MAX_EDGE = 800;        // was beim Wein gespeichert wird; reicht, um das Etikett groß zu zeigen
 const SOURCE_EDGE = 1600;    // Vorlage zum Zuschneiden, nur während des Erfassens
 const JPEG_QUALITY = 0.8;
 const MIN_SIZE = 8;          // kleinster Ausschnitt in Prozent
-const MARGIN = 0.05;         // Rand um Claudes Angabe, weil sie nur eine Schätzung ist
 const START_BOX = { left: 15, top: 25, right: 85, bottom: 85 };
 const FULL_BOX = { left: 0, top: 0, right: 100, bottom: 100 };
-const SIDES = Object.keys(FULL_BOX);
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -54,28 +52,7 @@ export async function readPhoto(file) {
   }
 }
 
-export const cropPhoto = async (source, box) => draw(await loadImage(source), MAX_EDGE, box);
-
-/* ---------- Claudes Angabe ---------- */
-
-// Liefert den geprüften Ausschnitt samt Rand oder null; dann bleibt es beim ganzen Foto.
-export function cleanLabelBox(value) {
-  if (typeof value !== 'object' || value === null) return null;
-  let sides = SIDES.map((side) => (value[side] === null || value[side] === '' ? NaN : Number(value[side])));
-  if (!sides.every(Number.isFinite)) return null;
-  // Anteile von 0 bis 1 statt Prozent sind eine naheliegende Verwechslung.
-  if (sides.every((number) => number >= 0 && number <= 1)) sides = sides.map((number) => number * 100);
-  // Größere Zahlen wären Bildpunkte, und deren Maßstab kennt die App nicht.
-  if (sides.some((number) => number < 0 || number > 100)) return null;
-  const [left, top, right, bottom] = sides;
-  if (right - left < MIN_SIZE || bottom - top < MIN_SIZE) return null;
-  const marginX = (right - left) * MARGIN;
-  const marginY = (bottom - top) * MARGIN;
-  return {
-    left: Math.max(0, left - marginX), top: Math.max(0, top - marginY),
-    right: Math.min(100, right + marginX), bottom: Math.min(100, bottom + marginY),
-  };
-}
+const cropPhoto = async (source, box) => draw(await loadImage(source), MAX_EDGE, box);
 
 /* ---------- Rahmen von Hand ---------- */
 

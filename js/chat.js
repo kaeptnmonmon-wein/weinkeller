@@ -5,7 +5,6 @@ import { html } from './html.js';
 import { showPanel, showToast } from './overlay.js';
 import { todayIso } from './model.js';
 import { WINE_TYPES } from './store.js';
-import { cleanLabelBox } from './crop.js';
 import { COUNTRIES } from './choices.js';
 import { isAscendingWindow, sanitizeResearch, WINDOW_FIELDS } from './research.js';
 
@@ -24,7 +23,7 @@ const FIELD_LABELS = {
 
 const emptyWine = (wine) => ({
   ref: wine?.id ?? '',
-  ...(wine ? {} : { photo: null, labelBox: { left: null, top: null, right: null, bottom: null } }),
+  ...(wine ? {} : { photo: null }),
   producer: '', name: '', vintage: null, country: '', region: '', appellation: '', grapes: '', type: '', bottleSize: null,
   research: {
     fetchedAt: todayIso(), confidence: '', priceLow: null, priceHigh: null, priceNote: '', suggestedQuality: '',
@@ -46,8 +45,7 @@ export function buildPrompt(wine = null, photoCount = 0) {
   const task = wine
     ? `Recherchiere diesen Wein neu: ${describeWine(wine)}. Übernimm "ref" unverändert aus dem Format unten.`
     : 'Erkenne jeden Wein auf den angehängten Fotos: Erzeuger, Name, Jahrgang, Herkunft, Rebsorte. Jeder Wein bekommt einen eigenen Eintrag in "wines", derselbe Wein nur einmal. "name" ist Cuvée, Lage oder Bezeichnung ohne Erzeuger und ohne Jahrgang.';
-  const photoRule = wine ? '' : `\n- photo: Nummer des Fotos, auf dem das Etikett am besten zu sehen ist, in der Reihenfolge der angehängten Fotos ab 1${photoCount > 1 ? ` (es sollten ${photoCount} Fotos sein)` : ''}.
-- labelBox: Lage dieses Etiketts auf diesem Foto, als Rechteck um das ganze Etikett ohne Hintergrund. Alle vier Werte in Prozent von 0 bis 100: left und right der Bildbreite von links, top und bottom der Bildhöhe von oben. Keine Bildpunkte.`;
+  const photoRule = wine ? '' : `\n- photo: Nummer des Fotos, auf dem das Etikett am besten zu sehen ist, in der Reihenfolge der angehängten Fotos ab 1${photoCount > 1 ? ` (es sollten ${photoCount} Fotos sein)` : ''}.`;
   return `${task}
 
 Suche dazu im Internet: den typischen Handelspreis in EUR als Spanne je Flasche, Kritikerbewertungen mit Quelle und das Trinkfenster in Jahren (trinkbar ab, Höhepunkt von–bis, spätestens bis) mit Quelle. Schlage eine Qualitätsstufe vor.
@@ -172,8 +170,7 @@ function readWine(raw) {
   research.fetchedAt ||= todayIso();
   const photo = toNumber(raw.photo);
   return {
-    ref: typeof raw.ref === 'string' ? raw.ref : '', photo: Number.isInteger(photo) && photo > 0 ? photo : null,
-    labelBox: cleanLabelBox(raw.labelBox), wine, research, issues,
+    ref: typeof raw.ref === 'string' ? raw.ref : '', photo: Number.isInteger(photo) && photo > 0 ? photo : null, wine, research, issues,
   };
 }
 

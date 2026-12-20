@@ -28,9 +28,12 @@ const groupBlock = (title, sub, body) => html`<section class="group">
   <div class="grouphead"><h2>${title}</h2><span class="sub">${sub}</span></div>${body}</section>`;
 
 // Ohne Foto eine Flasche in der Farbe der Weinart, damit die Zeilen trotzdem unterscheidbar sind.
-const thumbnail = (wine) => html`<span class="thumb type-${wine.type || 'andere'}">${wine.photo
-  ? html`<img src="${wine.photo}" alt="" loading="lazy">`
-  : BOTTLE_ICON}</span>`;
+const bottleIcon = (wine) => html`<span class="thumb type-${wine.type || 'andere'}">${BOTTLE_ICON}</span>`;
+
+const photoButton = (wine) => html`<button type="button" class="thumb" data-photo="${wine.id}" aria-label="Foto vergrößern: ${wine.title}"><img src="${wine.photo}" alt="" loading="lazy"></button>`;
+
+// Das Foto ist eine eigene Schaltfläche neben dem Wein; ineinander dürfen Schaltflächen nicht stehen.
+const wineHead = (wine, opener) => html`<div class="winehead">${wine?.photo ? photoButton(wine) : ''}${opener}</div>`;
 
 const statusBadge = ({ status }) => html`<span class="badge ${STATUS[status].tone}">${STATUS[status].label}</span>`;
 
@@ -41,8 +44,8 @@ function wineRow(wine) {
   const inStock = wine.quantity > 0;
   const details = [TYPE_LABELS[wine.type], wine.origin, wine.place].filter(Boolean).join(' · ');
   return html`<article class="row winerow">
-    <button type="button" class="wineopen" data-edit-wine="${wine.id}">
-      ${thumbnail(wine)}
+    ${wineHead(wine, html`<button type="button" class="wineopen" data-edit-wine="${wine.id}">
+      ${wine.photo ? '' : bottleIcon(wine)}
       <span class="winemain">
         <span class="rowname">${wine.title}</span>
         ${wine.producer ? html`<span class="producer">${wine.producer}</span>` : ''}
@@ -53,7 +56,7 @@ function wineRow(wine) {
         </span>
         ${details ? html`<span class="rowmeta">${details}</span>` : ''}
       </span>
-    </button>
+    </button>`)}
     <div class="winecontrols">${inStock ? html`
       <button type="button" class="btn" data-drink="${wine.id}" aria-label="Getrunken: ${wine.title}">Getrunken</button>
       <div class="stepper">
@@ -125,15 +128,15 @@ function renderDrinking({ cellar }) {
 const stars = (rating) => html`<span class="stars" role="img" aria-label="${rating} von 5 Sternen">${'★'.repeat(rating)}<span>${'★'.repeat(5 - rating)}</span></span>`;
 
 const drinkRow = ({ id, wine, date, rating, note, canRestock }) => html`<article class="row winerow">
-  <button type="button" class="wineopen" data-edit-drink="${id}">
-    ${wine ? thumbnail(wine) : ''}
+  ${wineHead(wine, html`<button type="button" class="wineopen" data-edit-drink="${id}">
+    ${wine && !wine.photo ? bottleIcon(wine) : ''}
     <span class="winemain">
       <span class="rowname">${wine ? wine.title : 'Unbekannter Wein'}</span>
       ${wine?.producer ? html`<span class="producer">${wine.producer}</span>` : ''}
       <span class="rowmeta"><span class="num">${formatDate(date)}</span>${rating ? stars(rating) : html`<span>ohne Bewertung</span>`}</span>
       ${note ? html`<span class="drinknote">${note}</span>` : ''}
     </span>
-  </button>
+  </button>`)}
   ${canRestock ? html`<div class="winecontrols">${restockButton(wine)}</div>` : ''}
 </article>`;
 
