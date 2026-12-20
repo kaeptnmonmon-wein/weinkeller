@@ -1,0 +1,210 @@
+/* Design-Tokens. Komponenten-CSS nutzt nur diese Tokens. Das Rot für „überschritten“ geht bewusst
+   ins Orange, damit es sich vom Weinrot des Akzents unterscheidet. */
+:root {
+  color-scheme: light dark;
+  --ground: #F6F2F1;
+  --surface: #FFFFFF;
+  --surface2: #EEE7E5;
+  --ink: #221A1C;
+  --muted: #6B5E61;
+  --line: #E1D7D5;
+  --accent: #7B1E3F;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #F5E3E9;
+  --warn: #7C5800;
+  --warn-soft: #F8ECCB;
+  --crit: #B03A0C;
+  --crit-soft: #FCE6DA;
+  --ok: #2C6B45;
+  --ok-soft: #DFF0E5;
+  --type-rot: #7B1E3F;
+  --type-weiss: #B79A3B;
+  --type-rose: #D98092;
+  --type-schaum: #8C9A4A;
+  --type-suess: #C07A24;
+  --type-andere: #8B7E80;
+  --scrim: rgba(26, 14, 17, .5);
+  --shadow: 0 1px 2px rgba(45, 20, 28, .08), 0 8px 24px rgba(45, 20, 28, .06);
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #151011;
+    --surface: #201819;
+    --surface2: #2C2224;
+    --ink: #F1E9EA;
+    --muted: #AB9DA0;
+    --line: #3B2F32;
+    --accent: #E391AC;
+    --accent-ink: #2E0A18;
+    --accent-soft: #3B1D29;
+    --warn: #DDAD4F;
+    --warn-soft: #2E2718;
+    --crit: #FF9166;
+    --crit-soft: #40200F;
+    --ok: #74C295;
+    --ok-soft: #16301F;
+    --type-rot: #C4547B;
+    --type-weiss: #D9C069;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .3);
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; padding: 0; }
+
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  /* Kein Doppeltipp-Zoom und keine 300-ms-Verzögerung. */
+  touch-action: manipulation;
+}
+
+h1, h2, h3 { font-family: var(--font-ui); letter-spacing: -.01em; }
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+  touch-action: manipulation;
+}
+
+button { cursor: pointer; }
+
+[hidden] { display: none !important; }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* ---------- Kopfbereich ---------- */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--ground);
+  border-bottom: 1px solid var(--line);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.topbar-inner, main {
+  max-width: 900px;
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+.topbar-inner { padding-top: 10px; }
+
+.brandrow { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.menubtn { margin: -8px -12px -8px auto; }
+
+.brand {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brand span { color: var(--muted); font-weight: 400; }
+
+.searchwrap { position: relative; margin: 8px 0; }
+
+.searchwrap .mag {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+#q {
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 44px 11px 38px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 16px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+#q::placeholder { color: var(--muted); }
+
+#clearq {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+
+.tab {
+  min-height: 44px;
+  border: none;
+  background: none;
+  padding: 0 11px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tab .cnt { font-size: 11px; color: var(--muted); margin-left: 5px; }
+
+/* Querformat am Telefon: wenig Höhe, deshalb Titel und Suche nebeneinander. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .topbar-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "brand search" "tabs tabs";
+    column-gap: 12px;
+    align-items: center;
+  }
+
+  .brandrow { grid-area: brand; }
+  .searchwrap { grid-area: search; margin: 4px 0; }
+  .tabs { grid-area: tabs; }
+}
+
+main {
+  padding-top: 16px;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+.notice {
+  background: var(--crit-soft);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--crit);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 14px;
+  margin-bottom: 14px;
+}
