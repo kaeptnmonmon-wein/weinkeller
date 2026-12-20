@@ -185,7 +185,7 @@ body.overlay-open { overflow: hidden; }
 .starpicker button.is-on { color: var(--warn); opacity: 1; }
 
 .photofield { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
-.photofield img { width: 66px; height: 88px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.photofield img { width: auto; max-width: 150px; height: 110px; object-fit: contain; border-radius: 8px; border: 1px solid var(--line); }
 /* Das Dateifeld selbst liegt unsichtbar über der Schaltfläche: So bleibt es antippbar und per Tastatur erreichbar. */
 .photobtn { position: relative; overflow: hidden; cursor: pointer; }
 .photobtn input { position: absolute; inset: 0; opacity: 0; font-size: 16px; cursor: pointer; }
@@ -215,3 +215,18 @@ body.overlay-open { overflow: hidden; }
 .backupnote.due { color: var(--warn); font-weight: 600; }
 .menucheck { display: flex; align-items: center; gap: 12px; }
 .menucheck input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+
+/* Das Bild bestimmt die Größe der Bühne; der Rahmen steht in Prozent darüber. */
+.cropstage { position: relative; width: fit-content; max-width: calc(100% - 44px); margin: 22px auto; user-select: none; -webkit-user-select: none; }
+.cropstage img { display: block; max-width: 100%; max-height: 52dvh; -webkit-touch-callout: none; }
+.cropshade { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.cropshade div { position: absolute; box-shadow: 0 0 0 4000px rgb(0 0 0 / .55); }
+.cropframe { position: absolute; border: 2px solid #fff; cursor: move; touch-action: none; }
+.crophandle { position: absolute; width: 44px; height: 44px; padding: 0; border: none; background: none; touch-action: none; }
+.crophandle::after { content: ""; position: absolute; inset: 12px; border: 2px solid #fff; border-radius: 50%; background: var(--accent); }
+.crophandle.left { left: -23px; }
+.crophandle.right { right: -23px; }
+.crophandle.top { top: -23px; }
+.crophandle.bottom { bottom: -23px; }
+.crophandle.left.top, .crophandle.right.bottom { cursor: nwse-resize; }
+.crophandle.right.top, .crophandle.left.bottom { cursor: nesw-resize; }

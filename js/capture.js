@@ -5,7 +5,8 @@ import { showForm, showPanel, showToast } from './overlay.js';
 import { commitChanges, findWine, wineTitle } from './changes.js';
 import { openWineDialog, researchDetails } from './dialogs.js';
 import { copyPrompt, readResult } from './chat.js';
-import { getBatch, MAX_BATCH, setBatch, shrinkAll } from './photos.js';
+import { getBatch, MAX_BATCH, readPhotos, setBatch } from './batch.js';
+import { cropPhoto } from './crop.js';
 import { effectiveWindow, formatWindow, formatWines } from './model.js';
 
 // Erkannte Weine, die noch niemand geprüft hat. Bleibt erhalten, wenn das Fenster versehentlich zugeht.
@@ -61,25 +62,25 @@ export function openCapture() {
 const DEFAULT_NOTE = 'Am besten vorher mit der Kamera-App aufnehmen, ein Foto je Flasche: Dann findest du sie auch im Chat. Ohne Auswahl hier geht es auch, nur ohne Bild.';
 
 function showBatch(panel, note = '') {
-  const images = getBatch();
+  const photos = getBatch();
   const strip = panel.querySelector('[data-batch]');
-  strip.replaceChildren(...images.map((image, index) => {
+  strip.replaceChildren(...photos.map((photo, index) => {
     const figure = document.createElement('span');
     const number = document.createElement('small');
     number.textContent = index + 1;
-    if (image !== null) {
+    if (photo !== null) {
       const thumb = document.createElement('img');
-      thumb.src = image;
+      thumb.src = photo.thumb;
       thumb.alt = `Foto ${index + 1}`;
       figure.append(thumb);
     }
     figure.append(number);
     return figure;
   }));
-  strip.hidden = panel.querySelector('[data-capture="discard"]').hidden = images.length === 0;
-  panel.querySelector('[data-batch-label]').textContent = images.length === 0 ? 'Fotos auswählen' : 'Andere Fotos auswählen';
+  strip.hidden = panel.querySelector('[data-capture="discard"]').hidden = photos.length === 0;
+  panel.querySelector('[data-batch-label]').textContent = photos.length === 0 ? 'Fotos auswählen' : 'Andere Fotos auswählen';
   panel.querySelector('[data-batch-note]').textContent = note
-    || (images.length === 0 ? DEFAULT_NOTE : 'Die Nummern zeigen die Reihenfolge für den Chat.');
+    || (photos.length === 0 ? DEFAULT_NOTE : 'Die Nummern zeigen die Reihenfolge für den Chat.');
 }
 
 function wireBatch(panel) {
@@ -95,10 +96,10 @@ function wireBatch(panel) {
     }
     input.disabled = true;
     panel.querySelector('[data-batch-label]').textContent = 'Fotos werden verkleinert …';
-    const images = await shrinkAll(files);
+    const photos = await readPhotos(files);
     input.disabled = false;
-    const failed = images.flatMap((image, index) => (image === null ? [index + 1] : []));
-    setBatch(failed.length === images.length ? [] : images);
+    const failed = photos.flatMap((photo, index) => (photo === null ? [index + 1] : []));
+    setBatch(failed.length === photos.length ? [] : photos);
     showBatch(panel, failed.length ? `Nicht lesbar: Foto ${failed.join(', ')}.` : '');
   });
 }
@@ -142,7 +143,7 @@ function pickPhoto(photos, result, index, count) {
 
 function accept(results) {
   const photos = getBatch();
-  const entries = results.map((result, index) => ({ ...result, photos, image: pickPhoto(photos, result, index, results.length) }));
+  const entries = results.map((result, index) => ({ ...result, photos, shot: pickPhoto(photos, result, index, results.length) }));
   queue = [...queue, ...entries];
   total = queue.length;
   reviewNext();
@@ -168,13 +169,22 @@ function reviewNext() {
 const issueList = (issues) => (issues.length
   ? html`<div class="fieldhint">${issues.map((issue) => html`<p>${issue}</p>`)}</div>` : '');
 
-function reviewWine({ wine, research, issues, image, photos }, position) {
+// Schneidet auf das Etikett zu, wenn Claude seine Lage genannt hat; sonst gilt das ganze Foto.
+async function preparePhoto(shot, box) {
+  if (!shot) return null;
+  const whole = { image: shot.thumb, source: shot.full, box: null };
+  if (!box) return whole;
+  return cropPhoto(shot.full, box).then((image) => ({ ...whole, image, box })).catch(() => whole);
+}
+
+async function reviewWine({ wine, research, issues, shot, labelBox, photos }, position) {
+  const photo = await preparePhoto(shot, labelBox);
   openWineDialog(null, {
     title: `Erkannten Wein prüfen${position}`,
     draft: { ...wine, bottleSize: wine.bottleSize ?? undefined, research, quality: research.suggestedQuality, locationId: lastLocationId },
-    image,
+    photo,
     photos,
-    intro: html`<p class="fieldnote">Bitte mit dem Etikett vergleichen. ${image ? 'Passt das Foto? Zu ergänzen sind meist nur Flaschen und Standort.' : 'Zu ergänzen sind meist nur Flaschen, Standort und Foto.'}</p>${issueList(issues)}`,
+    intro: html`<p class="fieldnote">Bitte mit dem Etikett vergleichen. ${photo ? 'Passt das Foto? Zu ergänzen sind meist nur Flaschen und Standort.' : 'Zu ergänzen sind meist nur Flaschen, Standort und Foto.'}</p>${issueList(issues)}`,
     cancelLabel: 'Überspringen',
     onCancel: finishCurrent,
     onSaved: (locationId) => {

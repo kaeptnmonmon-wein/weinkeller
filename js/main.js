@@ -6,6 +6,7 @@ import { renderMain } from './views.js';
 import { closeAllOverlays, hasOverlay } from './overlay.js';
 import { initChanges } from './changes.js';
 import { MAX_BOTTLES, openWineDialog } from './dialogs.js';
+import { restoreBatch } from './batch.js';
 import { openCapture } from './capture.js';
 import { askAboutLastBottle, drinkBottle, openDrinkDialog, restockWine } from './drinks.js';
 import { initMenu, openMenu } from './menu.js';
@@ -232,6 +233,7 @@ async function start() {
   await loadData();
   initChanges({ getData: () => data, flush, refresh });
   initMenu();
+  restoreBatch();
   query = searchInput.value; // schon während des Ladens getippt
   initHistory();
   render();

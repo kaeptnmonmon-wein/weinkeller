@@ -229,7 +229,7 @@ export async function deleteWine(wineId) {
   return true;
 }
 
-// review (nur beim Prüfen einer Recherche): { title, draft, image, photos, intro, cancelLabel, onCancel, onSaved(locationId) }
+// review (nur beim Prüfen einer Recherche): { title, draft, photo, photos, intro, cancelLabel, onCancel, onSaved(locationId) }
 export function openWineDialog(wineId = null, review = null) {
   const wine = wineId ? findWine(wineId) : null;
   if (wineId && !wine) return;
@@ -287,7 +287,8 @@ export function openWineDialog(wineId = null, review = null) {
   });
   readWindow = wireWindow(form, wine, base?.research);
   readOwnPrice = wirePrice(form, base);
-  readPhoto = wirePhoto(form, storedPhoto?.image ?? review?.image ?? null, review?.photos);
+  readPhoto = wirePhoto(form, storedPhoto
+    ? { image: storedPhoto.image, source: storedPhoto.image, box: null } : review?.photo, review?.photos);
   form.querySelector('[data-copy-research]')?.addEventListener('click', () => copyPrompt(wine));
   wireLocation(form);
   wireChoices(form);
